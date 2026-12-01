@@ -15,10 +15,13 @@
   <meta name="twitter:description" content="AirOpsCat 全球高速专线：多端同时在线、全平台兼容，每月 500GB 高速流量。">
   <meta name="twitter:image" content="{{.OGImageURL}}">
   <meta name="theme-color" content="#070b14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/css/intro.css?v=1">
-  <script src="/static/js/intro.js?v=3" defer></script>
+  <link rel="stylesheet" href="/static/css/intro.css?v=4">
+  <script src="/static/js/intro.js?v=5" defer></script>
 </head>
 <body class="intro-page" data-intro="{{json .IntroJSON}}">
   <header class="intro-header">
@@ -84,7 +87,7 @@
         <div class="intro-section-head">
           <div>
             <div class="intro-section-kicker">核心优势</div>
-            <h2 class="intro-section-title">为什么都把 {{.Brand}} 设为常驻首选</h2>
+            <h2 class="intro-section-title">为什么选择我们</h2>
           </div>
           <p class="intro-section-note">专为晚高峰流畅与高并发体验调优。</p>
         </div>
@@ -107,7 +110,7 @@
           <article class="intro-card">
             <span class="intro-card-badge">智能分流</span>
             <h3 class="intro-card-title">新一代加密，内外互不干扰</h3>
-            <p class="intro-card-text">sing-box 内核强抗干扰，国内网站与网银自动直连。</p>
+            <p class="intro-card-text">新一代隐蔽加密强抗干扰，国内网站与网银自动直连。</p>
           </article>
         </div>
       </div>
@@ -210,21 +213,41 @@
       </div>
     </section>
 
-    <section class="intro-section" id="multi-device">
+    <section class="intro-section" id="custom-plan">
       <div class="intro-wrap">
-        <div class="intro-multi-banner">
+        <div class="intro-custom-banner">
           <div>
-            <div class="intro-section-kicker">多端并发</div>
-            <h2 class="intro-section-title">支持多端同时在线，全设备同步畅连</h2>
+            <div class="intro-section-kicker">专属定制方案</div>
+            <h2 class="intro-section-title">定制套餐 · 独享资源按需配置</h2>
+            <div class="intro-price-row intro-custom-price">
+              <span class="intro-price-currency">¥</span>
+              <span class="intro-price-num">119</span>
+              <span class="intro-price-unit">/ 月起</span>
+            </div>
             <p class="intro-card-text">
-              一个专属订阅，手机、电脑、平板与电视同时在线互不顶号，随时切换零等待。
+              面向跨境业务、AI 研发与高纯净度场景，独立资源不共享。
             </p>
+            <div class="intro-custom-actions">
+              <a href="#contact" class="intro-btn intro-btn-primary intro-btn-lg">咨询定制方案</a>
+            </div>
           </div>
-          <div class="intro-device-grid">
-            <div class="intro-device-pill">📱 随身手机</div>
-            <div class="intro-device-pill">💻 办公笔记本</div>
-            <div class="intro-device-pill">🖥️ 桌面电脑</div>
-            <div class="intro-device-pill">📺 平板与大屏</div>
+          <div class="intro-custom-grid">
+            <div class="intro-custom-card">
+              <div class="intro-custom-title">独享 IP</div>
+              <p class="intro-custom-desc">独立静态 / 原生 IP，高纯净度降低风控。</p>
+            </div>
+            <div class="intro-custom-card">
+              <div class="intro-custom-title">独享线路</div>
+              <p class="intro-custom-desc">专属带宽与独立入口，晚高峰不争抢。</p>
+            </div>
+            <div class="intro-custom-card">
+              <div class="intro-custom-title">地区与配额定制</div>
+              <p class="intro-custom-desc">指定国家/运营商，流量速率按需扩容。</p>
+            </div>
+            <div class="intro-custom-card">
+              <div class="intro-custom-title">规则与协议定制</div>
+              <p class="intro-custom-desc">专属分流、独立协议与 1v1 运维响应。</p>
+            </div>
           </div>
         </div>
       </div>
@@ -294,7 +317,7 @@
             <div class="intro-step">
               <div class="intro-step-num">1</div>
               <h3 class="intro-step-title">选定套餐</h3>
-              <p class="intro-step-desc">包月 ¥45/月 或包年 ¥399/年，每月 500GB 流量。</p>
+              <p class="intro-step-desc">包月 ¥45、包年 ¥399 或定制 ¥119/月起。</p>
             </div>
             <div class="intro-step">
               <div class="intro-step-num">2</div>

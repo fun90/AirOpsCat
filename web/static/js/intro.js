@@ -229,7 +229,7 @@
       var pad = 76;
       var innerW = W - pad * 2;
       // 动态计算总高度，给每个模块预留充足上下呼吸感
-      var H = 76 + 104 + 148 + 96 + 168 + 64 + 86 + regionGridH + 68 + 86 + 350 + 52 + 152 + 40 + 152 + 80;
+      var H = 1910 + regionGridH;
 
       var canvas = document.createElement('canvas');
       canvas.width = W;
@@ -261,7 +261,15 @@
       if (logo) {
         var logoH = 50;
         var logoW = logo.naturalWidth ? (logo.naturalWidth / logo.naturalHeight) * logoH : 50;
-        ctx.drawImage(logo, pad, y, logoW, logoH);
+        var off = document.createElement('canvas');
+        off.width = Math.ceil(logoW * 2);
+        off.height = Math.ceil(logoH * 2);
+        var offCtx = off.getContext('2d');
+        offCtx.drawImage(logo, 0, 0, off.width, off.height);
+        offCtx.globalCompositeOperation = 'source-in';
+        offCtx.fillStyle = '#f8fafc';
+        offCtx.fillRect(0, 0, off.width, off.height);
+        ctx.drawImage(off, pad, y, logoW, logoH);
         ctx.fillStyle = '#f8fafc';
         ctx.font = '700 32px ' + fontFamily;
         ctx.fillText(introData.brand || 'AirOpsCat', pad + logoW + 16, y + 36);
@@ -418,7 +426,22 @@
       ctx.fillText('✓  全地区开放 · 多端同时在线', p2x + 32, y + 258);
       ctx.fillText('✓  全年省心 · 专属优先响应', p2x + 32, y + 302);
 
-      y += planH + 52;
+      y += planH + 48;
+      // 定制套餐横幅
+      fillRoundRect(ctx, pad, y, innerW, 148, 20, 'rgba(18, 28, 51, 0.94)', 'rgba(56, 189, 248, 0.42)', 1.5);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 28px ' + fontFamily;
+      ctx.fillText('定制套餐 · 专属资源按需配置', pad + 32, y + 54);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '800 32px ' + fontFamily;
+      var customPriceText = '¥119/月起';
+      var customPriceW = ctx.measureText(customPriceText).width;
+      ctx.fillText(customPriceText, pad + innerW - customPriceW - 32, y + 56);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 22px ' + fontFamily;
+      ctx.fillText('独享 IP · 独享线路 · 指定地区 / 流量 / 分流规则与协议按需定制', pad + 32, y + 104);
+
+      y += 148 + 40;
       fillRoundRect(ctx, pad, y, innerW, 152, 20, 'rgba(13, 20, 36, 0.94)', 'rgba(56, 189, 248, 0.28)');
       ctx.fillStyle = '#7dd3fc';
       ctx.font = '700 25px ' + fontFamily;
