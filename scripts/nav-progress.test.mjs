@@ -422,11 +422,34 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
         form.requestSubmit();
         form.requestSubmit();
       }`);
-      await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 720`);
+      await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 960`);
       assert.equal(posts, before + 1);
       assert.equal(await evaluate(`document.querySelector('#accountRenewModal').classList.contains('show')`), false);
       assert.match(await evaluate(`document.querySelector('[data-receipt-image]').alt`), /账户备注 测试账户.*2030-02-15.*25.00 元/);
-      assert.deepEqual(await evaluate('window.receiptText.slice(-4)'), ['账户备注', '测试账户', '续期金额', '25.00 元']);
+      const drawnText = await evaluate('window.receiptText');
+      for (const expected of ['账户续期成功', '续期凭证', '新到期日期', '2030-02-15', '账户备注', '测试账户', '续期金额', '25.00 元']) {
+        assert.equal(drawnText.includes(expected), true, `凭证图片应包含文案: ${expected}`);
+      }
+      const pixelCheck = await evaluate(`(() => {
+        const img = document.querySelector('[data-receipt-image]');
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        const rgba = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data);
+        return {
+          corners: [rgba(0, 0, 0), rgba(c.width - 1, 0), rgba(0, c.height - 1), rgba(c.width - 1, c.height - 1)],
+          center: rgba(Math.floor(c.width / 2), Math.floor(c.height / 2))
+        };
+      })()`);
+      assert.deepEqual(pixelCheck.corners, [
+        [244, 244, 245, 255],
+        [244, 244, 245, 255],
+        [244, 244, 245, 255],
+        [244, 244, 245, 255]
+      ]);
+      assert.deepEqual(pixelCheck.center, [255, 255, 255, 255]);
       await evaluate(`document.querySelector('[data-receipt-share]').click()`);
       assert.deepEqual(await evaluate(`[window.sharedFile.type, window.sharedFile.name]`), ['image/png', '账户续期凭证.png']);
       await evaluate(`document.querySelector('#accountRenewalReceipt button[data-bs-dismiss]').click()`);
@@ -448,7 +471,7 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
           document.querySelector('[data-renew-id="42"]').click();
           document.querySelector('#accountRenewModal form').requestSubmit();
         }`);
-        await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 720`);
+        await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 960`);
         assert.equal(await evaluate(`document.querySelector('[data-receipt-image]').src.startsWith('data:image/png;base64,')`), true);
         assert.equal(await evaluate(`document.querySelector('[data-receipt-download]').hidden`), true);
         assert.match(await evaluate(`document.querySelector('[data-receipt-hint]').textContent`), /长按上方图片/);

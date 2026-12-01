@@ -1218,3 +1218,12 @@
     .dash-map-arc-stream { animation: none; }
     .dash-flow-pulse { display: none; }
 }
+
+.receipt-preview {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--coss-radius-xl);
+    border: 1px solid var(--coss-border);
+    box-shadow: var(--coss-shadow-sm);
+}

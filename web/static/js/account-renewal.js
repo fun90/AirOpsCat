@@ -1,62 +1,211 @@
 import { Modal } from '/static/js/coss-ui.js';
 
-function receiptPNG({ remark, date, amount }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 720;
-  canvas.height = amount ? 620 : 500;
-  const ctx = canvas.getContext('2d');
-  const dark = '#102c24';
-  const muted = '#426158';
-  const green = '#176849';
-  const font = 'system-ui, sans-serif';
-
-  function panel(x, y, width, height, radius, color) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, width, height, radius);
-    else ctx.rect(x, y, width, height);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#e9f5ee';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  panel(24, 24, 672, canvas.height - 48, 24, 'white');
-
-  ctx.fillStyle = green;
+function roundRectPath(ctx, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
   ctx.beginPath();
-  ctx.arc(88, 88, 24, 0, Math.PI * 2);
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.arcTo(x + width, y, x + width, y + r, r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.arcTo(x + width, y + height, x + width - r, y + height, r);
+  ctx.lineTo(x + r, y + height);
+  ctx.arcTo(x, y + height, x, y + height - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+function fitText(ctx, text, maxWidth, fontSizes, weight, family) {
+  const value = String(text ?? '');
+  for (const size of fontSizes) {
+    ctx.font = `${weight} ${size}px ${family}`;
+    if (ctx.measureText(value).width <= maxWidth) {
+      return { text: value, font: ctx.font };
+    }
+  }
+  const minSize = fontSizes[fontSizes.length - 1];
+  ctx.font = `${weight} ${minSize}px ${family}`;
+  const chars = [...value];
+  while (chars.length > 1 && ctx.measureText(`${chars.join('')}…`).width > maxWidth) {
+    chars.pop();
+  }
+  return { text: chars.length ? `${chars.join('')}…` : value, font: ctx.font };
+}
+
+function drawCalendarIcon(ctx, x, y) {
+  ctx.save();
+  ctx.strokeStyle = '#71717A';
+  ctx.lineWidth = 2.1;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  roundRectPath(ctx, x + 2.5, y + 4, 17, 15.5, 3);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + 7.5, y + 2);
+  ctx.lineTo(x + 7.5, y + 6);
+  ctx.moveTo(x + 14.5, y + 2);
+  ctx.lineTo(x + 14.5, y + 6);
+  ctx.moveTo(x + 2.5, y + 9.5);
+  ctx.lineTo(x + 19.5, y + 9.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function receiptPNG({ remark, date, amount }) {
+  const W = 960;
+  const hasAmount = Boolean(amount);
+  const H = hasAmount ? 548 : 452;
+  const pad = 20;
+  const innerR = 22;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const sans = '"SF Pro Display", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif';
+
+  // 满铺 coss.com/ui Frame 底色（Zinc-100），避免微信发送压缩时把透明角填白
+  ctx.fillStyle = '#F4F4F5';
+  ctx.fillRect(0, 0, W, H);
+
+  // Frame Header：成功状态图标 + 标题 + 语义徽章
+  roundRectPath(ctx, 32, 36, 40, 40, 12);
+  ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
   ctx.fill();
-  ctx.strokeStyle = 'white';
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(16, 185, 129, 0.24)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.strokeStyle = '#047857';
+  ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(78, 88);
-  ctx.lineTo(85, 95);
-  ctx.lineTo(98, 81);
+  ctx.moveTo(43.5, 56.5);
+  ctx.lineTo(49.5, 62.5);
+  ctx.lineTo(61, 50.5);
   ctx.stroke();
 
-  ctx.fillStyle = dark;
-  ctx.font = `700 42px ${font}`;
-  ctx.fillText('账户续期成功', 128, 103);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#18181B';
+  ctx.font = `600 30px ${sans}`;
+  ctx.fillText('账户续期成功', 88, 57);
 
-  panel(64, 144, 592, 162, 16, '#eff8f2');
-  ctx.fillStyle = muted;
-  ctx.font = `500 26px ${font}`;
-  ctx.fillText('新到期日期', 88, 197);
-  ctx.fillStyle = green;
-  ctx.font = `700 56px ${font}`;
-  ctx.fillText(date, 88, 269, 544);
+  const badgeLabel = '续期凭证';
+  ctx.font = `500 22px ${sans}`;
+  const badgeTextW = ctx.measureText(badgeLabel).width;
+  const badgeW = Math.ceil(badgeTextW + 58);
+  const badgeH = 40;
+  const badgeX = W - 32 - badgeW;
+  const badgeY = 36;
+  roundRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 12);
+  ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(16, 185, 129, 0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-  function detail(label, value, y) {
-    ctx.fillStyle = muted;
-    ctx.font = `500 26px ${font}`;
-    ctx.fillText(label, 64, y);
-    ctx.fillStyle = dark;
-    ctx.font = `600 38px ${font}`;
-    ctx.fillText(value, 64, y + 56, 592);
+  ctx.beginPath();
+  ctx.arc(badgeX + 20, badgeY + badgeH / 2, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#10B981';
+  ctx.fill();
+
+  ctx.fillStyle = '#047857';
+  ctx.fillText(badgeLabel, badgeX + 34, badgeY + badgeH / 2 + 1);
+
+  // 内层悬浮 Card
+  const cardX = pad;
+  const cardY = 108;
+  const cardW = W - pad * 2;
+  const cardH = H - cardY - pad;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(9, 9, 11, 0.05)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 2;
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, innerR);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, innerR);
+  ctx.clip();
+
+  // 主体区：焦点到期日期
+  drawCalendarIcon(ctx, 56, 151);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#71717A';
+  ctx.font = `500 24px ${sans}`;
+  ctx.fillText('新到期日期', 88, 162);
+
+  const fittedDate = fitText(ctx, date, 840, [80, 68, 56], 700, sans);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#18181B';
+  ctx.font = fittedDate.font;
+  ctx.fillText(fittedDate.text, 56, 266);
+
+  // 底部详情区（coss card-footer 质感）
+  const footerY = 334;
+  ctx.fillStyle = '#FAFAFA';
+  ctx.fillRect(cardX, footerY, cardW, cardY + cardH - footerY);
+
+  ctx.fillStyle = 'rgba(9, 9, 11, 0.08)';
+  ctx.fillRect(cardX, footerY, cardW, 1.5);
+
+  function detailRow({ label, value, centerY, valueColor, valueSizes }) {
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#71717A';
+    ctx.font = `500 25px ${sans}`;
+    ctx.fillText(label, 56, centerY);
+
+    const fitted = fitText(ctx, value, 632, valueSizes, 600, sans);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = valueColor;
+    ctx.font = fitted.font;
+    ctx.fillText(fitted.text, W - 56, centerY);
   }
-  detail('账户备注', remark, 368);
-  if (amount) detail('续期金额', `${amount} 元`, 488);
+
+  if (hasAmount) {
+    detailRow({
+      label: '账户备注',
+      value: remark,
+      centerY: 382.5,
+      valueColor: '#18181B',
+      valueSizes: [28, 24, 22]
+    });
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.06)';
+    ctx.fillRect(56, 431, W - 112, 1.5);
+    detailRow({
+      label: '续期金额',
+      value: `${amount} 元`,
+      centerY: 479.5,
+      valueColor: '#047857',
+      valueSizes: [30, 26, 22]
+    });
+  } else {
+    detailRow({
+      label: '账户备注',
+      value: remark,
+      centerY: 383,
+      valueColor: '#18181B',
+      valueSizes: [28, 24, 22]
+    });
+  }
+
+  ctx.restore();
+
+  // 内层 Card 描边
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, innerR);
+  ctx.strokeStyle = 'rgba(9, 9, 11, 0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
 
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (blob) resolve(blob);
