@@ -70,11 +70,11 @@
   var statusEl = modal ? modal.querySelector('[data-poster-status]') : null;
   var imgEl = modal ? modal.querySelector('[data-poster-image]') : null;
   var hintEl = modal ? modal.querySelector('[data-poster-hint]') : null;
-  var downloadEl = modal ? modal.querySelector('[data-poster-download]') : null;
   var shareEl = modal ? modal.querySelector('[data-poster-share]') : null;
 
-  var currentBlob = null;
+  var shareData = null;
   var currentObjectURL = '';
+  var posterGeneration = 0;
 
   if (modal) {
     modal.addEventListener('click', function (e) {
@@ -91,14 +91,16 @@
   });
 
   if (shareEl) {
-    shareEl.addEventListener('click', function () {
-      if (!currentBlob || !navigator.share) return;
-      var file = new File([currentBlob], 'AirOpsCat-产品介绍.png', { type: 'image/png' });
-      navigator.share({
-        title: (introData.brand || 'AirOpsCat') + ' 全球高速网络服务',
-        text: '高速专线直连 · 多端同时在线 · 月付 ¥45 / 年付 ¥399（500GB/月）',
-        files: [file]
-      }).catch(function () {});
+    shareEl.addEventListener('click', async function () {
+      if (!shareData) return;
+      var generation = posterGeneration;
+      try {
+        await navigator.share(shareData);
+      } catch (error) {
+        if (error.name !== 'AbortError' && generation === posterGeneration && hintEl) {
+          hintEl.textContent = '分享失败，请重试。';
+        }
+      }
     });
   }
 
@@ -112,47 +114,56 @@
   function closePosterModal() {
     if (!modal) return;
     modal.hidden = true;
+    posterGeneration++;
     revokeURL();
-    currentBlob = null;
+    shareData = null;
   }
 
   function openPosterModal() {
     if (!modal) return;
+    var generation = ++posterGeneration;
     modal.hidden = false;
     revokeURL();
-    currentBlob = null;
+    shareData = null;
     if (statusEl) {
       statusEl.hidden = false;
       statusEl.textContent = '正在生成宣传海报…';
     }
     if (imgEl) imgEl.hidden = true;
     if (hintEl) hintEl.hidden = true;
-    if (downloadEl) downloadEl.hidden = true;
     if (shareEl) shareEl.hidden = true;
 
     renderPoster().then(function (result) {
-      currentBlob = result.blob;
-      currentObjectURL = result.url;
+      if (generation !== posterGeneration) {
+        if (result.blob) URL.revokeObjectURL(result.url);
+        return;
+      }
+      currentObjectURL = result.blob ? result.url : '';
       if (imgEl) {
         imgEl.src = result.url;
         imgEl.hidden = false;
       }
       if (statusEl) statusEl.hidden = true;
-      if (hintEl) hintEl.hidden = false;
-      if (downloadEl) {
-        downloadEl.href = result.url;
-        downloadEl.hidden = false;
-      }
-      if (shareEl && currentBlob && navigator.canShare) {
+      if (shareEl && result.blob && navigator.share && navigator.canShare) {
         try {
-          var f = new File([currentBlob], 'AirOpsCat-产品介绍.png', { type: 'image/png' });
-          shareEl.hidden = !navigator.canShare({ files: [f] });
-        } catch (e) {
-          shareEl.hidden = true;
+          var file = new File([result.blob], 'AirOpsCat-产品介绍.png', { type: result.blob.type });
+          var data = {
+            title: (introData.brand || 'AirOpsCat') + ' 全球高速网络服务',
+            text: '高速专线直连 · 多端同时在线 · 月付 ¥45 / 年付 ¥399（500GB/月）',
+            files: [file]
+          };
+          if (navigator.canShare(data)) shareData = data;
+        } catch (error) {
+          // 部分浏览器不支持文件分享，仍可预览海报。
         }
+        shareEl.hidden = !shareData;
+      }
+      if (hintEl) {
+        hintEl.textContent = shareData ? '可从系统分享菜单选择微信。' : '当前浏览器环境不支持分享图片。';
+        hintEl.hidden = false;
       }
     }).catch(function () {
-      if (statusEl) {
+      if (generation === posterGeneration && statusEl) {
         statusEl.hidden = false;
         statusEl.textContent = '宣传图生成失败，请重试';
       }

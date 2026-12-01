@@ -135,7 +135,7 @@
 <script type="module" src="/static/js/node-placements.js?v=12"></script>
 <script src="/static/js/searchable.js?v=2" defer></script>
 <script type="module" src="/static/js/nav-progress.js?v=9"></script>
-<script type="module" src="/static/js/account-renewal.js?v=6"></script>
+<script type="module" src="/static/js/account-renewal.js?v=8"></script>
 <script src="/static/js/copy.js?v=1" defer></script>
 <script src="/static/js/loading.js?v=1" defer></script>
 <script src="/static/js/account-form.js?v=10" defer></script>
@@ -156,11 +156,10 @@
     <div class="modal-body">
       <p class="small text-secondary mb-2" data-receipt-status role="status"></p>
       <img class="receipt-preview" data-receipt-image alt="" hidden>
-      <p class="small text-secondary mt-2 mb-0" data-receipt-hint hidden>保存图片后可在微信发送，手机也可长按图片保存。</p>
+      <p class="small text-secondary mt-2 mb-0" data-receipt-hint role="status" hidden></p>
     </div>
     <div class="modal-footer">
       <button type="button" class="btn me-auto" data-bs-dismiss="modal">完成</button>
-      <a class="btn btn-outline-secondary" data-receipt-download download="账户续期凭证.png" hidden>保存图片</a>
       <button type="button" class="btn btn-primary" data-receipt-share hidden>分享图片</button>
     </div>
   </div></div>

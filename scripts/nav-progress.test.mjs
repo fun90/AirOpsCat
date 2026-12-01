@@ -455,7 +455,7 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
       await evaluate(`document.querySelector('#accountRenewalReceipt button[data-bs-dismiss]').click()`);
       await ready('saved');
     });
-    await t.test('iOS 凭证在弹窗内长按保存，支持文件分享时显示系统入口', async () => {
+    await t.test('iOS 续期凭证仅提供系统分享入口', async () => {
       for (const shareSupported of [false, true]) {
         await open('/admin/renewal-receipt');
         await evaluate(`{
@@ -472,12 +472,12 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
           document.querySelector('#accountRenewModal form').requestSubmit();
         }`);
         await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 960`);
-        assert.equal(await evaluate(`document.querySelector('[data-receipt-image]').src.startsWith('data:image/png;base64,')`), true);
-        assert.equal(await evaluate(`document.querySelector('[data-receipt-download]').hidden`), true);
-        assert.match(await evaluate(`document.querySelector('[data-receipt-hint]').textContent`), /长按上方图片/);
+        assert.match(await evaluate(`document.querySelector('[data-receipt-image]').src`), /^blob:/);
+        assert.equal(await evaluate(`document.querySelector('#accountRenewalReceipt [download]')`), null);
+        assert.match(await evaluate(`document.querySelector('[data-receipt-hint]').textContent`), shareSupported ? /系统分享菜单/ : /不支持分享图片/);
         assert.equal(await evaluate(`document.querySelector('[data-receipt-share]').hidden`), !shareSupported);
         if (shareSupported) {
-          assert.equal(await evaluate(`document.querySelector('[data-receipt-share]').textContent`), '保存或分享');
+          assert.equal(await evaluate(`document.querySelector('[data-receipt-share]').textContent`), '分享图片');
           await evaluate(`document.querySelector('[data-receipt-share]').click()`);
           assert.equal(await evaluate('window.sharedFile.type'), 'image/png');
         }
@@ -495,7 +495,7 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
       }`);
       await waitFor(`document.querySelector('[data-receipt-status]').textContent.includes('凭证图片生成失败')`);
       assert.equal(await evaluate(`document.querySelector('[data-receipt-status]').textContent`), '续期已保存。凭证图片生成失败。');
-      assert.equal(await evaluate(`document.querySelector('[data-receipt-download]').hidden`), true);
+      assert.equal(await evaluate(`document.querySelector('[data-receipt-share]').hidden`), true);
       await evaluate(`document.querySelector('#accountRenewalReceipt .modal-footer button').click()`);
       await ready('saved');
       assert.equal(posts, before + 1);

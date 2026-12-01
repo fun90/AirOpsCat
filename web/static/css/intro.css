@@ -744,6 +744,10 @@ body.intro-page {
   text-align: center;
 }
 
+.intro-modal [hidden] {
+  display: none;
+}
+
 .intro-poster-status {
   margin: 0 0 10px;
   color: var(--intro-muted);

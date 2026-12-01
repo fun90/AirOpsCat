@@ -213,24 +213,9 @@ function receiptPNG({ remark, date, amount }) {
   }, 'image/png'));
 }
 
-function isIOS() {
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-
-function imageDataURL(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
 async function showReceipt(dialog, receipt) {
   const status = dialog.querySelector('[data-receipt-status]');
   const preview = dialog.querySelector('[data-receipt-image]');
-  const download = dialog.querySelector('[data-receipt-download]');
   const share = dialog.querySelector('[data-receipt-share]');
   const hint = dialog.querySelector('[data-receipt-hint]');
   let imageURL;
@@ -246,40 +231,28 @@ async function showReceipt(dialog, receipt) {
   try {
     const remark = receipt.remark?.trim() || '未填写';
     const png = await receiptPNG({ ...receipt, remark });
-    const ios = isIOS();
-    const inlineImage = ios ? await imageDataURL(png) : '';
     if (!dialog.classList.contains('show')) return;
-    if (!ios) {
-      imageURL = URL.createObjectURL(png);
-      download.href = imageURL;
-      download.hidden = false;
-    }
-    preview.src = inlineImage || imageURL;
+    imageURL = URL.createObjectURL(png);
+    preview.src = imageURL;
     preview.alt = `账户续期成功，账户备注 ${remark}，新到期日期 ${receipt.date}${receipt.amount ? `，续期金额 ${receipt.amount} 元` : ''}`;
     preview.hidden = false;
-    const iosHint = '长按上方图片，在菜单中选择「存储图像」即可存入相册。';
-    if (ios) hint.textContent = iosHint;
     hint.hidden = false;
     status.hidden = receipt.message === '续期已保存';
 
-    const file = new File([png], download.download, { type: png.type });
-    const data = { files: [file] };
-    if (navigator.share && navigator.canShare?.(data)) {
-      share.hidden = false;
-      if (ios) share.textContent = '保存或分享';
-      hint.textContent = ios
-        ? '点「保存或分享」，可在系统菜单中选择「存储图像」或微信。也可长按上方图片。'
-        : '可从系统分享菜单选择微信，也可以先保存图片。';
-      share.addEventListener('click', async () => {
-        try {
-          await navigator.share(data);
-        } catch (error) {
-          if (error.name !== 'AbortError') {
-            hint.textContent = ios ? `分享失败。${iosHint}` : '分享失败，请保存图片后在微信发送。';
-          }
-        }
-      });
+    const data = { files: [new File([png], '账户续期凭证.png', { type: png.type })] };
+    if (!navigator.share || !navigator.canShare?.(data)) {
+      hint.textContent = '当前浏览器环境不支持分享图片。';
+      return;
     }
+    share.hidden = false;
+    hint.textContent = '可从系统分享菜单选择微信。';
+    share.addEventListener('click', async () => {
+      try {
+        await navigator.share(data);
+      } catch (error) {
+        if (error.name !== 'AbortError') hint.textContent = '分享失败，请重试。';
+      }
+    });
   } catch (_) {
     status.hidden = false;
     status.textContent = `${receipt.message}。凭证图片生成失败。`;

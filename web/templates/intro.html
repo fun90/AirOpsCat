@@ -20,8 +20,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/css/intro.css?v=4">
-  <script src="/static/js/intro.js?v=5" defer></script>
+  <link rel="stylesheet" href="/static/css/intro.css?v=8">
+  <script src="/static/js/intro.js?v=9" defer></script>
 </head>
 <body class="intro-page" data-intro="{{json .IntroJSON}}">
   <header class="intro-header">
@@ -361,11 +361,10 @@
       <div class="intro-modal-body">
         <p class="intro-poster-status" data-poster-status role="status">正在生成宣传海报…</p>
         <img class="intro-poster-img" data-poster-image alt="AirOpsCat 产品宣传图" hidden>
-        <p class="intro-poster-hint" data-poster-hint hidden>可保存或分享给好友，手机端支持长按保存。</p>
+        <p class="intro-poster-hint" data-poster-hint role="status" hidden></p>
       </div>
       <div class="intro-modal-foot">
         <button type="button" class="intro-btn" data-poster-close>关闭</button>
-        <a class="intro-btn" data-poster-download download="AirOpsCat-产品介绍.png" hidden>下载图片</a>
         <button type="button" class="intro-btn intro-btn-primary" data-poster-share hidden>分享图片</button>
       </div>
     </div>
