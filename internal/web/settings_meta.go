@@ -1,5 +1,7 @@
 package web
 
+import "github.com/fun90/airopscat/internal/store"
+
 // 分组展示顺序与名称；未列出的分组排在最后，用分组键作名称。
 var settingGroups = []struct{ Key, Title, Icon string }{
 	{"open", "开放接口", "plug-connected"},
@@ -16,6 +18,7 @@ var settingGroups = []struct{ Key, Title, Icon string }{
 var settingMeta = map[string][2]string{
 	"airopscat.subscription.url": {"订阅地址", "客户订阅链接的前缀，需公网可访问"},
 	"airopscat.docs.url":         {"文档入口", "安装手册站点地址，用于生成「复制安装链接」"},
+	store.IntroCodeKey:           {"产品介绍页校验码", "访问 /intro?code=校验码 所需参数（4–64 位字母、数字、- 或 _）；留空则关闭访问"},
 	"airopscat.domain":           {"系统域名", ""},
 	"airopscat.api.token":        {"开放接口 Token", "Guard 上报与运维脚本使用；留空保持不变"},
 	"airopscat.apple.id":         {"Apple ID", "留空保持不变"},
@@ -74,6 +77,7 @@ var settingMeta = map[string][2]string{
 var settingOrder = map[string]int{
 	"airopscat.subscription.url":                                       0,
 	"airopscat.docs.url":                                               1,
+	store.IntroCodeKey:                                                 2,
 	"airopscat.domain":                                                 5,
 	"airopscat.api.token":                                              6,
 	"airopscat.apple.id":                                               7,

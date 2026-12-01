@@ -118,6 +118,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(static, http.FileServerFS(static))))
 	mux.HandleFunc("GET /healthz", s.healthz)
 	s.subscriptionRoutes(mux)
+	s.introRoutes(mux)
 	mux.HandleFunc("POST /api/open/guard-sync", s.guardSync)
 	mux.HandleFunc("POST /api/open/monitor-report", s.monitorReport)
 	mux.HandleFunc("GET /login", s.loginPage)
@@ -166,8 +167,8 @@ func (s *Server) render(w http.ResponseWriter, page string, status int, data map
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	name := "layout"
-	if page == "login" {
-		name = "login.html"
+	if page == "login" || page == "intro" {
+		name = page + ".html"
 	}
 	if err := s.pages[page].ExecuteTemplate(w, name, data); err != nil {
 		slog.Error("渲染页面失败", "page", page, "err", err)
@@ -360,7 +361,7 @@ func recoverer(next http.Handler) http.Handler {
 	})
 }
 
-var pageNames = []string{"login", "dashboard", "servers", "server_idle", "server_form", "tags", "nodes", "node_form", "reality_sni", "accounts", "account_form", "account_bindings", "users", "user_form", "tasks", "route_rules", "route_rule_form", "transactions", "transaction_form", "renewals", "settings", "logs", "backups", "dns_providers", "dns_provider_form", "domains", "domain_form", "dns_records", "dns_record_form", "alerts", "monitor", "monitor_detail", "maintenance", "deploy_jobs"}
+var pageNames = []string{"login", "intro", "dashboard", "servers", "server_idle", "server_form", "tags", "nodes", "node_form", "reality_sni", "accounts", "account_form", "account_bindings", "users", "user_form", "tasks", "route_rules", "route_rule_form", "transactions", "transaction_form", "renewals", "settings", "logs", "backups", "dns_providers", "dns_provider_form", "domains", "domain_form", "dns_records", "dns_record_form", "alerts", "monitor", "monitor_detail", "maintenance", "deploy_jobs"}
 
 // pageURL 用结构化参数生成完整地址，避免 html/template 把筛选分隔符编码进 q。
 func pageURL(query string, page int) string {

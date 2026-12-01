@@ -77,6 +77,13 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		d["Current"], d["Items"] = cur, byGroup[cur.Key]
+		if cur.Key == "open" {
+			if code := store.ConfigValue(r.Context(), s.DB, store.IntroCodeKey); code != "" {
+				path := "/intro?code=" + url.QueryEscape(code)
+				d["IntroPreviewPath"] = path
+				d["IntroShareURL"] = introBaseURL(r, s.DB) + path
+			}
+		}
 	}
 	s.render(w, "settings", http.StatusOK, d)
 }

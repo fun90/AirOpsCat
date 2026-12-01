@@ -14,6 +14,8 @@ import (
 	"github.com/fun90/airopscat/internal/crypto"
 )
 
+var introCodePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{4,64}$`)
+
 type Setting struct {
 	Key, Value, Group, Type string
 	Sensitive, HasValue     bool
@@ -48,6 +50,9 @@ func settingType(key string) string {
 	}
 	if key == StatsMultiplierKey {
 		return "multiplier"
+	}
+	if key == IntroCodeKey {
+		return "intro_code"
 	}
 	if strings.HasPrefix(key, "airopscat.server.monitor.alert.") && strings.HasSuffix(key, "-threshold") {
 		return "threshold"
@@ -157,6 +162,10 @@ func saveSetting(ctx context.Context, db dbtx, cipher *crypto.Cipher, key, value
 		case "threshold":
 			n, e := strconv.ParseFloat(value, 64)
 			invalid = e != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > 100
+		case "intro_code":
+			if value != "" {
+				invalid = !introCodePattern.MatchString(value)
+			}
 		}
 		if invalid {
 			return fmt.Errorf("%w：配置值格式或范围不正确", ErrInvalid)

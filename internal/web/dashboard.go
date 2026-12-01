@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -729,6 +730,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	d["Money"], d["Month"] = m.Totals(money), int(local.Month())
 	if !latest.IsZero() {
 		d["OnlineAt"] = latest.In(store.Shanghai).Format("15:04")
+	}
+	if code := store.ConfigValue(ctx, s.DB, store.IntroCodeKey); code != "" {
+		d["IntroPreviewPath"] = "/intro?code=" + url.QueryEscape(code)
 	}
 	s.render(w, "dashboard", http.StatusOK, d)
 }

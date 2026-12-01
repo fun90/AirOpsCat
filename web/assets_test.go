@@ -14,7 +14,7 @@ import (
 // shortcut: 只查模板和页面脚本里字面的 class="..."，Go 代码与 classList 动态加的类不覆盖。
 func TestTemplateClassesDefined(t *testing.T) {
 	var css []byte
-	for _, f := range []string{"static/css/coss.css", "static/css/app.css", "static/vendor/tom-select.bootstrap5.min.css"} {
+	for _, f := range []string{"static/css/coss.css", "static/css/app.css", "static/css/intro.css", "static/vendor/tom-select.bootstrap5.min.css"} {
 		b, err := FS.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
