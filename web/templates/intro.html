@@ -20,8 +20,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/css/intro.css?v=8">
-  <script src="/static/js/intro.js?v=9" defer></script>
+  <link rel="stylesheet" href="/static/css/intro.css?v=11">
+  <script src="/static/js/intro.js?v=10" defer></script>
 </head>
 <body class="intro-page" data-intro="{{json .IntroJSON}}">
   <header class="intro-header">
@@ -31,15 +31,20 @@
           <img src="/static/img/logo-light.png" alt="AirOpsCat" class="intro-brand-logo">
           <span>{{.Brand}}</span>
         </a>
+        <div class="intro-nav-links">
+          <a href="#pricing" class="intro-nav-link">套餐价格</a>
+          <a href="#regions" class="intro-nav-link">在线地区</a>
+        </div>
         <div class="intro-nav-actions">
-          <button type="button" class="intro-btn" data-intro-copy="{{.ShareURL}}">
+          <button type="button" class="intro-btn intro-btn-ghost intro-btn-share" data-intro-copy="{{.ShareURL}}" aria-label="复制分享链接">
             <svg class="intro-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg>
-            <span class="intro-btn-hide-sm">复制链接</span>
+            <span class="intro-btn-label-md">复制链接</span>
           </button>
-          <button type="button" class="intro-btn intro-btn-primary" data-intro-poster>
+          <button type="button" class="intro-btn intro-btn-ghost intro-btn-poster" data-intro-poster aria-label="生成宣传图">
             <svg class="intro-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg>
-            <span>生成宣传图</span>
+            <span class="intro-btn-label-md">宣传图</span>
           </button>
+          <a href="#contact" class="intro-btn intro-btn-gold intro-btn-sm">立即开通</a>
         </div>
       </nav>
     </div>
@@ -48,146 +53,24 @@
   <main id="top">
     <section class="intro-hero">
       <div class="intro-wrap">
-        <div class="intro-pill">
-          <span class="intro-pill-dot" aria-hidden="true"></span>
-          <span>全球高速专线 · 智能巡检护航</span>
-        </div>
-        <h1 class="intro-hero-title">毫秒级全球直连，<span class="intro-hero-accent">晚高峰 4K/8K 秒开</span></h1>
-        <p class="intro-hero-desc">
-          多线 BGP + 新一代高速协议，4K 流媒体、AI 工具与跨国办公全天候满速畅行。
-        </p>
+        <h1 class="intro-hero-title">全球高速专线，<span class="intro-hero-accent">晚高峰 4K 秒开</span></h1>
+        <p class="intro-hero-desc">每月 500 GB 高速流量 · 多端同时在线 · 流媒体与 AI 全解锁 · 30 秒一键导入</p>
         <div class="intro-hero-cta">
-          <a href="#pricing" class="intro-btn intro-btn-primary intro-btn-lg">查看套餐</a>
-          <button type="button" class="intro-btn intro-btn-gold intro-btn-lg" data-intro-poster>生成宣传图</button>
-          <button type="button" class="intro-btn intro-btn-lg" data-intro-copy="{{.ShareURL}}">复制链接</button>
+          <a href="#contact" class="intro-btn intro-btn-gold intro-btn-lg">立即联系开通</a>
         </div>
-        <div class="intro-metrics">
-          <div class="intro-metric">
-            <div class="intro-metric-val">{{if .RegionCount}}{{.RegionCount}}+ 国家地区{{else}}全球精选线路{{end}}</div>
-            <div class="intro-metric-label">按实际在线节点实时更新</div>
-          </div>
-          <div class="intro-metric">
-            <div class="intro-metric-val">500 GB / 月</div>
-            <div class="intro-metric-label">全速大流量，刷剧办公够用</div>
-          </div>
-          <div class="intro-metric">
-            <div class="intro-metric-val">多端同时在线</div>
-            <div class="intro-metric-label">手机电脑平板同时连不踢线</div>
-          </div>
-          <div class="intro-metric">
-            <div class="intro-metric-val">99.9% 自愈在线</div>
-            <div class="intro-metric-label">自动拨测，异常秒级切换</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="intro-section" id="advantages">
-      <div class="intro-wrap">
-        <div class="intro-section-head">
-          <div>
-            <div class="intro-section-kicker">核心优势</div>
-            <h2 class="intro-section-title">为什么选择我们</h2>
-          </div>
-          <p class="intro-section-note">专为晚高峰流畅与高并发体验调优。</p>
-        </div>
-        <div class="intro-grid-4">
-          <article class="intro-card">
-            <span class="intro-card-badge">晚高峰满速</span>
-            <h3 class="intro-card-title">4K/8K 拖动零缓冲</h3>
-            <p class="intro-card-text">多线冗余带宽加持，20:00–23:00 高峰依然稳连低抖动。</p>
-          </article>
-          <article class="intro-card">
-            <span class="intro-card-badge">智能自愈</span>
-            <h3 class="intro-card-title">24 小时自动避障切换</h3>
-            <p class="intro-card-text">后台实时巡检端口，波动自动迁移，省去手动换节点。</p>
-          </article>
-          <article class="intro-card">
-            <span class="intro-card-badge">全场景解锁</span>
-            <h3 class="intro-card-title">流媒体与 AI 全畅通</h3>
-            <p class="intro-card-text">顺畅访问 Netflix、YouTube 4K、ChatGPT、Claude 与 Gemini。</p>
-          </article>
-          <article class="intro-card">
-            <span class="intro-card-badge">智能分流</span>
-            <h3 class="intro-card-title">新一代加密，内外互不干扰</h3>
-            <p class="intro-card-text">新一代隐蔽加密强抗干扰，国内网站与网银自动直连。</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="intro-section" id="regions">
-      <div class="intro-wrap">
-        <div class="intro-section-head">
-          <div>
-            <div class="intro-section-kicker">实时服务版图</div>
-            <h2 class="intro-section-title">当前在线地区{{if .RegionCount}}（{{.RegionCount}} 个）{{end}}</h2>
-          </div>
-          <p class="intro-section-note">随实际在线节点自动同步，所见即所得。</p>
-        </div>
-        {{if .Regions}}
-        <div class="intro-regions-grid">
-          {{range .Regions}}
-          <article class="intro-region-card">
-            <div class="intro-region-top">
-              <div class="intro-region-id">
-                <span class="intro-region-flag" aria-hidden="true">{{.Flag}}</span>
-                <div>
-                  <div class="intro-region-name">{{.Name}}</div>
-                  <div class="intro-region-en">{{.EnName}}</div>
-                </div>
-              </div>
-              <span class="intro-region-tag">{{.Tag}}</span>
-            </div>
-            <div class="intro-region-meta">
-              <span class="intro-region-chip">{{.Area}}</span>
-              {{if .MultiLine}}<span class="intro-region-chip intro-region-chip-multi">多线冗余</span>{{end}}
-            </div>
-            <p class="intro-region-desc">{{.Highlight}}</p>
-          </article>
-          {{end}}
-        </div>
-        {{else}}
-        <div class="intro-card">
-          <h3 class="intro-card-title">全球多地区节点持续调度中</h3>
-          <p class="intro-card-text">请联系专属顾问获取最新可用地区列表。</p>
-        </div>
-        {{end}}
       </div>
     </section>
 
     <section class="intro-section" id="pricing">
-      <div class="intro-wrap">
+      <div class="intro-wrap intro-pricing-wrap">
         <div class="intro-section-head">
           <div>
-            <div class="intro-section-kicker">套餐方案</div>
-            <h2 class="intro-section-title">全节点不限速 · 每月 500 GB</h2>
+            <div class="intro-section-kicker">套餐价格</div>
+            <h2 class="intro-section-title">全节点不限速 · 选定即刻开通</h2>
           </div>
-          <p class="intro-section-note">全部地区一线开放，不限速、无隐形限流。</p>
+          <p class="intro-section-note">全部地区一线开放，无隐形限流。</p>
         </div>
         <div class="intro-pricing-grid">
-          <article class="intro-plan">
-            <div class="intro-plan-head">
-              <h3 class="intro-plan-name">包月套餐</h3>
-              <span class="intro-plan-badge">灵活按月</span>
-            </div>
-            <div class="intro-price-row">
-              <span class="intro-price-currency">¥</span>
-              <span class="intro-price-num">45</span>
-              <span class="intro-price-unit">/ 月</span>
-            </div>
-            <p class="intro-price-sub">每月 500 GB 高速流量 · 随用随开</p>
-            <ul class="intro-plan-list">
-              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>每月 500 GB 高速大流量</span></li>
-              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>全服务地区高速直连</span></li>
-              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>支持多端同时在线</span></li>
-              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>全平台客户端一键订阅</span></li>
-            </ul>
-            <div class="intro-plan-foot">
-              <a href="#contact" class="intro-btn intro-btn-lg">联系开通月付</a>
-            </div>
-          </article>
-
           <article class="intro-plan intro-plan-featured">
             <div class="intro-plan-head">
               <h3 class="intro-plan-name">包年套餐</h3>
@@ -198,156 +81,175 @@
               <span class="intro-price-num">399</span>
               <span class="intro-price-unit">/ 年</span>
             </div>
-            <p class="intro-price-sub">折合 ¥33.25 / 月 · 全年 6,000 GB 高速流量</p>
+            <p class="intro-price-sub">折合 ¥33.25 / 月 · 每月 500 GB</p>
             <ul class="intro-plan-list">
               <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>每月重置 500 GB 高速流量</span></li>
-              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>全地区开放，新增地区自动同步</span></li>
-              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>支持多端同时在线不踢线</span></li>
-              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>全年省心，专属优先响应</span></li>
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>全地区直连 · 多端同时在线</span></li>
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>全年省心 · 专属优先响应</span></li>
             </ul>
             <div class="intro-plan-foot">
-              <a href="#contact" class="intro-btn intro-btn-gold intro-btn-lg">联系开通年付（立省 ¥141）</a>
+              <a href="#contact" class="intro-btn intro-btn-gold intro-btn-lg intro-btn-block">开通年付 · 立省 ¥141</a>
             </div>
           </article>
-        </div>
-      </div>
-    </section>
 
-    <section class="intro-section" id="custom-plan">
-      <div class="intro-wrap">
-        <div class="intro-custom-banner">
-          <div>
-            <div class="intro-section-kicker">专属定制方案</div>
-            <h2 class="intro-section-title">定制套餐 · 独享资源按需配置</h2>
-            <div class="intro-price-row intro-custom-price">
+          <article class="intro-plan intro-plan-monthly">
+            <div class="intro-plan-head">
+              <h3 class="intro-plan-name">包月套餐</h3>
+              <span class="intro-plan-badge">灵活按月</span>
+            </div>
+            <div class="intro-price-row">
+              <span class="intro-price-currency">¥</span>
+              <span class="intro-price-num">45</span>
+              <span class="intro-price-unit">/ 月</span>
+            </div>
+            <p class="intro-price-sub">每月 500 GB · 随用随开</p>
+            <ul class="intro-plan-list">
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>每月 500 GB 高速大流量</span></li>
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>全服务地区直连 · 不限速</span></li>
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>支持多端同时在线</span></li>
+            </ul>
+            <div class="intro-plan-foot">
+              <a href="#contact" class="intro-btn intro-btn-lg intro-btn-block">开通月付</a>
+            </div>
+          </article>
+
+          <article class="intro-plan intro-plan-custom">
+            <div class="intro-plan-head">
+              <h3 class="intro-plan-name">定制套餐</h3>
+              <span class="intro-plan-badge">独享资源</span>
+            </div>
+            <div class="intro-price-row">
               <span class="intro-price-currency">¥</span>
               <span class="intro-price-num">119</span>
               <span class="intro-price-unit">/ 月起</span>
             </div>
-            <p class="intro-card-text">
-              面向跨境业务、AI 研发与高纯净度场景，独立资源不共享。
-            </p>
-            <div class="intro-custom-actions">
-              <a href="#contact" class="intro-btn intro-btn-primary intro-btn-lg">咨询定制方案</a>
-            </div>
-          </div>
-          <div class="intro-custom-grid">
-            <div class="intro-custom-card">
-              <div class="intro-custom-title">独享 IP</div>
-              <p class="intro-custom-desc">独立静态 / 原生 IP，高纯净度降低风控。</p>
-            </div>
-            <div class="intro-custom-card">
-              <div class="intro-custom-title">独享线路</div>
-              <p class="intro-custom-desc">专属带宽与独立入口，晚高峰不争抢。</p>
-            </div>
-            <div class="intro-custom-card">
-              <div class="intro-custom-title">地区与配额定制</div>
-              <p class="intro-custom-desc">指定国家/运营商，流量速率按需扩容。</p>
-            </div>
-            <div class="intro-custom-card">
-              <div class="intro-custom-title">规则与协议定制</div>
-              <p class="intro-custom-desc">专属分流、独立协议与 1v1 运维响应。</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="intro-section" id="platforms">
-      <div class="intro-wrap">
-        <div class="intro-section-head">
-          <div>
-            <div class="intro-section-kicker">全平台支持</div>
-            <h2 class="intro-section-title">主流系统与客户端一键导入</h2>
-          </div>
-          <p class="intro-section-note">复制订阅链接导入即用，30 秒完成配置。</p>
-        </div>
-        <div class="intro-platforms-grid">
-          <article class="intro-platform-card">
-            <h3 class="intro-platform-os">iOS / iPadOS</h3>
-            <ul class="intro-platform-apps">
-              <li>Shadowrocket</li>
-              <li>Loon</li>
-              <li>Stash</li>
-              <li>Sing-box</li>
+            <p class="intro-price-sub">面向跨境业务与 AI 研发</p>
+            <ul class="intro-plan-list">
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>独享 IP · 高纯净度降风控</span></li>
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>独享线路 · 晚高峰专属带宽</span></li>
+              <li class="intro-plan-item"><span class="intro-plan-check" aria-hidden="true">✓</span><span>地区 / 流量 / 协议按需定制</span></li>
             </ul>
-          </article>
-          <article class="intro-platform-card">
-            <h3 class="intro-platform-os">macOS</h3>
-            <ul class="intro-platform-apps">
-              <li>Clash Verge</li>
-              <li>Stash</li>
-              <li>Sing-box</li>
-            </ul>
-          </article>
-          <article class="intro-platform-card">
-            <h3 class="intro-platform-os">Windows</h3>
-            <ul class="intro-platform-apps">
-              <li>Clash Verge</li>
-              <li>Clash Meta (Mihomo)</li>
-              <li>Sing-box</li>
-            </ul>
-          </article>
-          <article class="intro-platform-card">
-            <h3 class="intro-platform-os">Android</h3>
-            <ul class="intro-platform-apps">
-              <li>Clash Meta (Mihomo)</li>
-              <li>Sing-box</li>
-            </ul>
-          </article>
-          <article class="intro-platform-card">
-            <h3 class="intro-platform-os">Linux / 软路由</h3>
-            <ul class="intro-platform-apps">
-              <li>OpenWrt</li>
-              <li>Mihomo 内核</li>
-              <li>Sing-box</li>
-            </ul>
+            <div class="intro-plan-foot">
+              <a href="#contact" class="intro-btn intro-btn-primary intro-btn-lg intro-btn-block">咨询定制方案</a>
+            </div>
           </article>
         </div>
       </div>
     </section>
 
     <section class="intro-section" id="contact">
-      <div class="intro-wrap">
+      <div class="intro-wrap intro-contact-wrap">
         <div class="intro-cta-box">
-          <div class="intro-section-kicker">联系开通</div>
-          <h2 class="intro-section-title">3 步接入 {{.Brand}} 高速网络</h2>
-          <p class="intro-hero-desc">请联系分享本页的专属顾问或推荐人，选定月付或年付即刻开通。</p>
-          <div class="intro-steps">
-            <div class="intro-step">
-              <div class="intro-step-num">1</div>
-              <h3 class="intro-step-title">选定套餐</h3>
-              <p class="intro-step-desc">包月 ¥45、包年 ¥399 或定制 ¥119/月起。</p>
+          <div class="intro-section-kicker">如何下单 · 联系开通</div>
+          <h2 class="intro-section-title">选好套餐，30 秒发订阅即用</h2>
+          <ol class="intro-flow">
+            <li class="intro-flow-step"><span class="intro-flow-num">1</span><span>选定套餐</span></li>
+            <li class="intro-flow-step"><span class="intro-flow-num">2</span><span>联系开通发订阅</span></li>
+            <li class="intro-flow-step"><span class="intro-flow-num">3</span><span>客户端一键导入</span></li>
+          </ol>
+          {{if .HasContact}}
+          <div class="intro-contact-card{{if not (and .ContactQRURL .ContactNumber)}} intro-contact-card-single{{end}}">
+            {{if .ContactQRURL}}
+            <div class="intro-contact-qr-box">
+              <div class="intro-contact-qr-frame">
+                <img class="intro-contact-qr" src="{{.ContactQRURL}}" alt="联系开通二维码" loading="lazy">
+              </div>
+              <div class="intro-contact-qr-caption">扫码联系开通</div>
             </div>
-            <div class="intro-step">
-              <div class="intro-step-num">2</div>
-              <h3 class="intro-step-title">获取订阅</h3>
-              <p class="intro-step-desc">秒级下发专属订阅链接，全平台通用。</p>
+            {{end}}
+            {{if .ContactNumber}}
+            <div class="intro-contact-info">
+              <div class="intro-contact-label">联系号码</div>
+              <div class="intro-contact-number">{{.ContactNumber}}</div>
+              <button type="button" class="intro-btn intro-btn-primary intro-btn-lg" data-intro-copy="{{.ContactNumber}}" data-intro-copy-msg="已复制联系号码">
+                <svg class="intro-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg>
+                <span>复制号码</span>
+              </button>
             </div>
-            <div class="intro-step">
-              <div class="intro-step-num">3</div>
-              <h3 class="intro-step-title">一键导入</h3>
-              <p class="intro-step-desc">多设备同时在线，即刻极速直连。</p>
-            </div>
+            {{end}}
           </div>
-          <div class="intro-hero-cta">
-            <button type="button" class="intro-btn intro-btn-primary intro-btn-lg" data-intro-copy="{{.ShareURL}}">
-              <svg class="intro-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg>
-              <span>复制分享链接</span>
-            </button>
-            <button type="button" class="intro-btn intro-btn-gold intro-btn-lg" data-intro-poster>
-              <svg class="intro-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg>
-              <span>生成宣传图</span>
-            </button>
+          {{else}}
+          <p class="intro-contact-fallback">请联系分享本页的专属顾问或推荐人，选定套餐即可秒发专属订阅链接。</p>
+          {{end}}
+        </div>
+      </div>
+    </section>
+
+    <section class="intro-section intro-section-last" id="regions">
+      <div class="intro-wrap intro-regions-wrap">
+        <div class="intro-section-head">
+          <div>
+            <div class="intro-section-kicker">实时在线保障</div>
+            <h2 class="intro-section-title">当前在线地区</h2>
           </div>
+          <p class="intro-section-note">随在线节点实时同步。</p>
+        </div>
+        {{if .Regions}}
+        <div class="intro-regions-grid">
+          {{range .Regions}}
+          <article class="intro-region-card">
+            <div class="intro-region-row">
+              <div class="intro-region-id">
+                <span class="intro-region-flag" aria-hidden="true">{{.Flag}}</span>
+                <span class="intro-region-name">{{.Name}}</span>
+              </div>
+              {{if .MultiLine}}<span class="intro-region-multi">多线</span>{{end}}
+            </div>
+            <div class="intro-region-tag">{{.Tag}}</div>
+          </article>
+          {{end}}
+        </div>
+        {{else}}
+        <div class="intro-region-empty">
+          <div class="intro-region-name">全球多地区专线持续调度中</div>
+          <p class="intro-section-note">请联系专属顾问获取最新可用地区列表。</p>
+        </div>
+        {{end}}
+      </div>
+
+      <div class="intro-wrap intro-platforms-wrap" id="platforms">
+        <div class="intro-platforms-head">
+          <h3 class="intro-platforms-title">全平台一键导入</h3>
+          <span class="intro-section-note">30 秒完成配置</span>
+        </div>
+        <div class="intro-platforms-grid">
+          <article class="intro-platform-card">
+            <div class="intro-platform-os">iOS / iPadOS</div>
+            <div class="intro-platform-apps">Shadowrocket · Loon · Stash · Sing-box</div>
+          </article>
+          <article class="intro-platform-card">
+            <div class="intro-platform-os">macOS</div>
+            <div class="intro-platform-apps">Clash Verge · Stash · Sing-box</div>
+          </article>
+          <article class="intro-platform-card">
+            <div class="intro-platform-os">Windows</div>
+            <div class="intro-platform-apps">Clash Verge · Mihomo · Sing-box</div>
+          </article>
+          <article class="intro-platform-card">
+            <div class="intro-platform-os">Android</div>
+            <div class="intro-platform-apps">Mihomo · Sing-box</div>
+          </article>
+          <article class="intro-platform-card intro-platform-card-wide">
+            <div class="intro-platform-os">Linux / 软路由</div>
+            <div class="intro-platform-apps">OpenWrt · Mihomo · Sing-box</div>
+          </article>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="intro-wrap intro-footer">
-    <span>{{.Brand}} · 全球高速网络服务</span>
-    <span>{{if .Version}}{{.Version}} · {{end}}专属授权访问</span>
+    <span>{{.Brand}} · 全球高速网络服务{{if .Version}} · {{.Version}}{{end}}</span>
+    <div class="intro-footer-actions">
+      <button type="button" class="intro-btn intro-btn-ghost intro-btn-sm" data-intro-copy="{{.ShareURL}}">
+        <svg class="intro-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg>
+        <span>复制分享链接</span>
+      </button>
+      <button type="button" class="intro-btn intro-btn-ghost intro-btn-sm" data-intro-poster>
+        <svg class="intro-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg>
+        <span>生成宣传图</span>
+      </button>
+    </div>
   </footer>
 
   <div class="intro-modal-backdrop" id="intro-poster-modal" role="dialog" aria-modal="true" aria-labelledby="intro-poster-title" hidden>

@@ -1227,3 +1227,50 @@
     border: 1px solid var(--coss-border);
     box-shadow: var(--coss-shadow-sm);
 }
+
+/* 系统配置：二维码图片上传与预览 */
+.settings-image-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.settings-image-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--coss-border);
+    border-radius: var(--coss-radius-md);
+    background-color: var(--coss-muted-subtle);
+}
+.settings-image-thumb {
+    width: 5rem;
+    height: 5rem;
+    object-fit: contain;
+    flex-shrink: 0;
+    padding: 0.25rem;
+    background-color: #ffffff;
+    border: 1px solid var(--coss-border);
+    border-radius: var(--coss-radius-sm);
+}
+.settings-image-meta {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.settings-image-file {
+    padding: 0.3125rem 0.5rem;
+}
+.settings-image-file::file-selector-button {
+    margin-right: 0.625rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--coss-border);
+    border-radius: var(--coss-radius-sm);
+    background-color: var(--coss-secondary);
+    color: var(--coss-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+.settings-image-file::file-selector-button:hover {
+    background-color: var(--coss-accent);
+}

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"database/sql"
 	"net/http"
@@ -13,6 +14,16 @@ import (
 
 func (s *Server) introRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /intro", s.introPage)
+	m.HandleFunc("GET /intro/contact-qr", s.introContactQR)
+}
+
+func introCodeValid(ctx context.Context, db *sql.DB, got string) (string, bool) {
+	expected := store.ConfigValue(ctx, db, store.IntroCodeKey)
+	got = strings.TrimSpace(got)
+	if expected == "" || got == "" || subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
+		return "", false
+	}
+	return expected, true
 }
 
 func introBaseURL(r *http.Request, db *sql.DB) string {
@@ -45,11 +56,27 @@ func introBaseURL(r *http.Request, db *sql.DB) string {
 	return ""
 }
 
+func (s *Server) introContactQR(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if _, ok := introCodeValid(r.Context(), s.DB, r.URL.Query().Get("code")); !ok {
+		http.NotFound(w, r)
+		return
+	}
+	raw := store.RawConfigValue(r.Context(), s.DB, store.IntroContactQRCodeKey)
+	mime, data, ok := store.ParseImageDataURL(raw)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", mime)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
 func (s *Server) introPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	expected := store.ConfigValue(r.Context(), s.DB, store.IntroCodeKey)
-	got := strings.TrimSpace(r.URL.Query().Get("code"))
-	if expected == "" || got == "" || subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
+	expected, ok := introCodeValid(r.Context(), s.DB, r.URL.Query().Get("code"))
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -66,20 +93,33 @@ func (s *Server) introPage(w http.ResponseWriter, r *http.Request) {
 		shareURL = baseURL + sharePath
 		ogImageURL = baseURL + "/static/img/logo-light.png"
 	}
+	contactNumber := store.RawConfigValue(r.Context(), s.DB, store.IntroContactNumberKey)
+	contactQRRaw := store.RawConfigValue(r.Context(), s.DB, store.IntroContactQRCodeKey)
+	contactQRURL := ""
+	if _, _, ok := store.ParseImageDataURL(contactQRRaw); ok {
+		contactQRURL = "/intro/contact-qr?code=" + url.QueryEscape(expected) + "&v=" + shortHash(contactQRRaw)
+	} else if contactQRRaw != "" {
+		contactQRURL = contactQRRaw
+	}
 	payload := map[string]any{
-		"brand":       "AirOpsCat",
-		"shareUrl":    shareURL,
-		"regionCount": len(regions),
-		"regions":     regions,
+		"brand":         "AirOpsCat",
+		"shareUrl":      shareURL,
+		"regionCount":   len(regions),
+		"regions":       regions,
+		"contactNumber": contactNumber,
+		"contactQrUrl":  contactQRURL,
 	}
 	s.render(w, "intro", http.StatusOK, map[string]any{
-		"Title":       "AirOpsCat 全球高速网络服务",
-		"Brand":       "AirOpsCat",
-		"Regions":     regions,
-		"RegionCount": len(regions),
-		"ShareURL":    shareURL,
-		"OGImageURL":  ogImageURL,
-		"IntroJSON":   payload,
-		"Version":     s.Version,
+		"Title":         "AirOpsCat 全球高速网络服务",
+		"Brand":         "AirOpsCat",
+		"Regions":       regions,
+		"RegionCount":   len(regions),
+		"ShareURL":      shareURL,
+		"OGImageURL":    ogImageURL,
+		"ContactNumber": contactNumber,
+		"ContactQRURL":  contactQRURL,
+		"HasContact":    contactNumber != "" || contactQRURL != "",
+		"IntroJSON":     payload,
+		"Version":       s.Version,
 	})
 }

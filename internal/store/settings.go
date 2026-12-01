@@ -3,18 +3,31 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"fmt"
 	"math"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/fun90/airopscat/internal/crypto"
 )
 
+// MaxSettingImageBytes 限制系统配置上传图片的大小上限（2 MiB）。
+const MaxSettingImageBytes = 2 * 1024 * 1024
+
 var introCodePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{4,64}$`)
+
+var allowedSettingImageMIMEs = map[string]bool{
+	"image/png":  true,
+	"image/jpeg": true,
+	"image/webp": true,
+	"image/gif":  true,
+}
 
 type Setting struct {
 	Key, Value, Group, Type string
@@ -53,6 +66,12 @@ func settingType(key string) string {
 	}
 	if key == IntroCodeKey {
 		return "intro_code"
+	}
+	if key == IntroContactNumberKey {
+		return "contact_number"
+	}
+	if key == IntroContactQRCodeKey {
+		return "image"
 	}
 	if strings.HasPrefix(key, "airopscat.server.monitor.alert.") && strings.HasSuffix(key, "-threshold") {
 		return "threshold"
@@ -165,6 +184,14 @@ func saveSetting(ctx context.Context, db dbtx, cipher *crypto.Cipher, key, value
 		case "intro_code":
 			if value != "" {
 				invalid = !introCodePattern.MatchString(value)
+			}
+		case "contact_number":
+			if value != "" {
+				invalid = utf8.RuneCountInString(value) > 64 || strings.ContainsAny(value, "\r\n")
+			}
+		case "image":
+			if err := ValidateImageSetting(value); err != nil {
+				return err
 			}
 		}
 		if invalid {
@@ -313,6 +340,87 @@ func ConfigValue(ctx context.Context, db *sql.DB, key string) string {
 	var v sql.NullString
 	db.QueryRowContext(ctx, `SELECT config_value FROM system_config WHERE config_key = ?`, key).Scan(&v)
 	return strings.TrimRight(strings.TrimSpace(v.String), "/")
+}
+
+// RawConfigValue 读取 system_config 中的明文配置项并保留末尾斜杠（适用于 Base64 data URL 或任意文本）。
+func RawConfigValue(ctx context.Context, db *sql.DB, key string) string {
+	var v sql.NullString
+	db.QueryRowContext(ctx, `SELECT config_value FROM system_config WHERE config_key = ?`, key).Scan(&v)
+	return strings.TrimSpace(v.String)
+}
+
+func detectAllowedImageMIME(data []byte) string {
+	if len(data) == 0 {
+		return ""
+	}
+	mime := strings.ToLower(strings.TrimSpace(strings.SplitN(http.DetectContentType(data), ";", 2)[0]))
+	if !allowedSettingImageMIMEs[mime] {
+		return ""
+	}
+	return mime
+}
+
+// EncodeImageDataURL 校验图片字节并编码为受限 MIME 的 data URL。
+func EncodeImageDataURL(data []byte) (string, error) {
+	if len(data) == 0 {
+		return "", fmt.Errorf("%w：图片内容不能为空", ErrInvalid)
+	}
+	if len(data) > MaxSettingImageBytes {
+		return "", fmt.Errorf("%w：图片大小不能超过 2 MB", ErrInvalid)
+	}
+	mime := detectAllowedImageMIME(data)
+	if mime == "" {
+		return "", fmt.Errorf("%w：仅支持 PNG、JPG、WebP 或 GIF 图片", ErrInvalid)
+	}
+	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+}
+
+// ParseImageDataURL 解析并校验白名单图片的 data URL，返回真实 MIME 与字节。
+func ParseImageDataURL(v string) (mimeType string, data []byte, ok bool) {
+	v = strings.TrimSpace(v)
+	rest, found := strings.CutPrefix(v, "data:")
+	if !found {
+		return "", nil, false
+	}
+	header, payload, found := strings.Cut(rest, ",")
+	if !found {
+		return "", nil, false
+	}
+	declaredMIME, isB64 := strings.CutSuffix(strings.ToLower(strings.TrimSpace(header)), ";base64")
+	if !isB64 || !allowedSettingImageMIMEs[declaredMIME] {
+		return "", nil, false
+	}
+	if base64.StdEncoding.DecodedLen(len(payload)) > MaxSettingImageBytes+3 {
+		return "", nil, false
+	}
+	raw, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil || len(raw) == 0 || len(raw) > MaxSettingImageBytes {
+		return "", nil, false
+	}
+	detected := detectAllowedImageMIME(raw)
+	if detected == "" || detected != declaredMIME {
+		return "", nil, false
+	}
+	return detected, raw, true
+}
+
+// ValidateImageSetting 校验图片配置项（空串、合法图片 data URL 或 http/https 图片链接）。
+func ValidateImageSetting(v string) error {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return nil
+	}
+	if strings.HasPrefix(strings.ToLower(v), "data:") {
+		if _, _, ok := ParseImageDataURL(v); !ok {
+			return fmt.Errorf("%w：仅支持不超过 2 MB 的 PNG/JPG/WebP/GIF 图片", ErrInvalid)
+		}
+		return nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || u == nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
+		return fmt.Errorf("%w：图片链接必须为合法的 http/https 地址", ErrInvalid)
+	}
+	return nil
 }
 
 // ParseIDs 解析逗号分隔的正整数 ID 列表，空串返回空列表。

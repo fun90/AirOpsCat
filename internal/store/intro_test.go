@@ -1,8 +1,11 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -83,5 +86,96 @@ func TestIntroCodeSettingValidation(t *testing.T) {
 	}
 	if got := ConfigValue(ctx, db, IntroCodeKey); got != "" {
 		t.Fatalf("清空后应为空：%q", got)
+	}
+}
+
+func TestIntroContactSettingsValidation(t *testing.T) {
+	db, ctx := testSettingsDB(t)
+	if err := EnsureSettings(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+
+	// EnsureSettings 应初始化两个联系配置键
+	items, err := Settings(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundNum, foundQR := false, false
+	for _, item := range items {
+		if item.Key == IntroContactNumberKey {
+			foundNum = true
+		}
+		if item.Key == IntroContactQRCodeKey && item.Type == "image" {
+			foundQR = true
+		}
+	}
+	if !foundNum || !foundQR {
+		t.Fatalf("EnsureSettings 缺少联系配置键：num=%v qr=%v", foundNum, foundQR)
+	}
+
+	// 联系号码：合法文本、超长与换行拒绝
+	for _, bad := range []string{
+		strings.Repeat("a", 65),
+		"wx_123\n456",
+		"wx_123\r456",
+	} {
+		if err := SaveSettings(ctx, db, nil, map[string]string{IntroContactNumberKey: bad}); err == nil {
+			t.Fatalf("非法联系号码 %q 应当被拒绝", bad)
+		}
+	}
+	if err := SaveSettings(ctx, db, nil, map[string]string{IntroContactNumberKey: "WeChat: AirOps_01/"}); err != nil {
+		t.Fatalf("合法联系号码保存失败：%v", err)
+	}
+	if got := RawConfigValue(ctx, db, IntroContactNumberKey); got != "WeChat: AirOps_01/" {
+		t.Fatalf("RawConfigValue 应保留末尾斜杠：%q", got)
+	}
+
+	// 合法图片格式（PNG / JPEG / WebP / GIF）
+	pngBytes := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
+	jpgBytes := []byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9")
+	webpBytes := []byte("RIFF\x1a\x00\x00\x00WEBPVP8 \x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+	gifBytes := []byte("GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;")
+	for _, sample := range [][]byte{pngBytes, jpgBytes, webpBytes, gifBytes} {
+		dataURL, err := EncodeImageDataURL(sample)
+		if err != nil {
+			t.Fatalf("EncodeImageDataURL 失败：%v", err)
+		}
+		if err := SaveSettings(ctx, db, nil, map[string]string{IntroContactQRCodeKey: dataURL}); err != nil {
+			t.Fatalf("保存合法 data URL 失败：%v", err)
+		}
+		stored := RawConfigValue(ctx, db, IntroContactQRCodeKey)
+		mime, decoded, ok := ParseImageDataURL(stored)
+		if !ok || mime == "" || !bytes.Equal(decoded, sample) {
+			t.Fatalf("ParseImageDataURL 还原失败：ok=%v mime=%q", ok, mime)
+		}
+	}
+
+	// 合法外链 URL 与清空
+	if err := SaveSettings(ctx, db, nil, map[string]string{IntroContactQRCodeKey: "https://cdn.example.com/qr.png"}); err != nil {
+		t.Fatalf("保存合法图片 URL 失败：%v", err)
+	}
+	if err := SaveSettings(ctx, db, nil, map[string]string{IntroContactQRCodeKey: ""}); err != nil {
+		t.Fatalf("清空二维码配置失败：%v", err)
+	}
+
+	// 非法图片输入
+	oversize := make([]byte, MaxSettingImageBytes+1)
+	copy(oversize, pngBytes)
+	if _, err := EncodeImageDataURL(oversize); err == nil {
+		t.Fatal("超过 2MB 的图片应当被拒绝")
+	}
+	badInputs := []string{
+		"ftp://example.com/qr.png",
+		"javascript:alert(1)",
+		"https://user:pass@example.com/qr.png",
+		"data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)),
+		"data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte("plain text not png")),
+		"data:image/png;base64," + base64.StdEncoding.EncodeToString(jpgBytes),
+		"data:image/png;base64," + base64.StdEncoding.EncodeToString(oversize),
+	}
+	for _, bad := range badInputs {
+		if err := SaveSettings(ctx, db, nil, map[string]string{IntroContactQRCodeKey: bad}); err == nil {
+			t.Fatalf("非法二维码配置 %q 应当被拒绝", bad[:min(len(bad), 48)])
+		}
 	}
 }

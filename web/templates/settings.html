@@ -9,7 +9,7 @@
       <select id="group-switch" class="form-select" onchange="location.href='/admin/settings?group='+encodeURIComponent(this.value)">{{range .Groups}}<option value="{{.Key}}"{{if eq .Key $.Current.Key}} selected{{end}}>{{.Title}}</option>{{end}}</select></div></div>
   </div>
   <div class="col-12 col-md-9 col-xl-10">
-    <form method="post" action="/admin/settings" class="card" autocomplete="off">
+    <form method="post" action="/admin/settings"{{if .HasImageField}} enctype="multipart/form-data"{{end}} class="card" autocomplete="off">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="group" value="{{.Current.Key}}">
       <div class="card-header"><h3 class="card-title"><svg class="coss-icon me-2" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#{{.Current.Icon}}"></use></svg>{{.Current.Title}}</h3></div>
       <div class="card-body">{{if and (eq .Current.Key "backup") .BackupDir}}<div class="mb-3"><div class="form-label">实际备份目录</div><code>{{.BackupDir}}</code><div class="form-hint">由环境变量 AIROPSCAT_BACKUP_DIR 指定，重启生效</div></div>{{end}}{{if and (eq .Current.Key "open") .IntroShareURL}}<div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><div><div class="fw-medium">产品介绍页已启用</div><code class="text-break">{{.IntroShareURL}}</code></div><div class="d-flex align-items-center gap-2"><button type="button" class="btn btn-sm btn-outline-primary" data-copy="{{.IntroShareURL}}"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg>复制分享链接</button><a class="btn btn-sm btn-primary" href="{{.IntroPreviewPath}}" target="_blank" rel="noopener"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#arrow-up-right"></use></svg>预览页面</a></div></div>{{end}}<div class="row g-3">
@@ -19,6 +19,25 @@
           <input type="hidden" name="{{.Key}}" value="false">
           <label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" name="{{.Key}}" value="true"{{if eq .Value "true"}} checked{{end}}><span class="form-check-label">{{.Label}}</span></label>
           {{if .Hint}}<div class="form-hint ms-5">{{.Hint}}</div>{{end}}
+          {{else if eq .Type "image"}}
+          <label class="form-label" for="f-{{.Key}}">{{.Label}}</label>
+          <div class="settings-image-field">
+            {{if .ImagePreviewURL}}
+            <div class="settings-image-preview-row">
+              <img class="settings-image-thumb" src="{{.ImagePreviewURL}}" alt="{{.Label}}">
+              <div class="settings-image-meta">
+                <div class="small fw-medium">{{if .ImageUploaded}}已上传本地图片{{else}}使用图片链接{{end}}</div>
+                <label class="form-check mb-0 mt-1">
+                  <input class="form-check-input" type="checkbox" name="image_clear_{{.Key}}" value="true">
+                  <span class="form-check-label small">清除当前二维码</span>
+                </label>
+              </div>
+            </div>
+            {{end}}
+            <input class="form-control settings-image-file" id="f-{{.Key}}-file" type="file" name="image_file_{{.Key}}" accept="image/png,image/jpeg,image/webp,image/gif">
+            <input class="form-control" id="f-{{.Key}}" type="url" name="{{.Key}}" value="{{.Value}}" placeholder="{{if .ImageUploaded}}已上传图片，留空保持不变；也可填新链接覆盖{{else}}或填写图片 URL（https://...）{{end}}">
+          </div>
+          {{if .Hint}}<div class="form-hint">{{.Hint}}</div>{{end}}
           {{else}}
           <label class="form-label" for="f-{{.Key}}">{{.Label}}</label>
           <input class="form-control" id="f-{{.Key}}" name="{{.Key}}" value="{{.Value}}"

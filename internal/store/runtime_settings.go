@@ -11,6 +11,8 @@ var SettingDefaults = map[string]struct{ Group, Value string }{
 	"airopscat.subscription.url": {"open", "http://localhost:8080/subscribe"},
 	"airopscat.docs.url":         {"open", ""}, "airopscat.domain": {"open", ""},
 	IntroCodeKey:          {"open", ""},
+	IntroContactNumberKey: {"open", ""},
+	IntroContactQRCodeKey: {"open", ""},
 	"airopscat.api.token": {"open", ""}, "airopscat.apple.id": {"open", ""}, "airopscat.apple.pwd": {"open", ""},
 	"airopscat.bark.url": {"bark", ""}, "airopscat.bark.device-key": {"bark", ""}, "airopscat.bark.encrypt-enabled": {"bark", "false"}, "airopscat.bark.encrypt-key": {"bark", ""}, "airopscat.bark.encrypt-iv": {"bark", ""}, "airopscat.bark.default-group": {"bark", "AirOpsCat"}, "airopscat.bark.default-sound": {"bark", "healthnotification"}, "airopscat.bark.default-icon": {"bark", ""},
 	"airopscat.ratelimit.enabled": {"account", "false"}, "airopscat.account.traffic-over-quota.download-mbps": {"account", "1"}, "airopscat.account.traffic-over-quota.upload-mbps": {"account", "1"},
@@ -36,6 +38,12 @@ const ProbeServersKey = "airopscat.probe.server-ids"
 
 // IntroCodeKey 是产品介绍页（/intro?code=...）的访问校验码；留空表示关闭访问。
 const IntroCodeKey = "airopscat.intro.code"
+
+// IntroContactNumberKey 是产品介绍页「联系开通」展示的联系号码（微信号、QQ、Telegram 或手机号等）。
+const IntroContactNumberKey = "airopscat.intro.contact-number"
+
+// IntroContactQRCodeKey 是产品介绍页「联系开通」展示的二维码图片（支持上传的 data URL 或图片 URL）。
+const IntroContactQRCodeKey = "airopscat.intro.contact-qrcode"
 
 // EnsureSettings 补齐缺失的有效配置，保留已有值；不再消费的旧键保留于数据库但不展示/修改。
 func EnsureSettings(ctx context.Context, db *sql.DB) error {

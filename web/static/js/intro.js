@@ -1,6 +1,6 @@
 (function () {
   var rawData = document.body ? document.body.getAttribute('data-intro') : '';
-  var introData = { brand: 'AirOpsCat', shareUrl: location.href, regionCount: 0, regions: [] };
+  var introData = { brand: 'AirOpsCat', shareUrl: location.href, regionCount: 0, regions: [], contactNumber: '', contactQrUrl: '' };
   if (rawData) {
     try {
       introData = JSON.parse(rawData);
@@ -48,10 +48,11 @@
     var copyBtn = e.target.closest('[data-intro-copy]');
     if (copyBtn) {
       var target = copyBtn.getAttribute('data-intro-copy') || introData.shareUrl || location.href;
+      var customMsg = copyBtn.getAttribute('data-intro-copy-msg');
       copyText(target).then(function () {
-        showToast('已复制分享链接，可直接转发给客户');
+        showToast(customMsg || '已复制分享链接，可直接转发给客户');
       }).catch(function () {
-        showToast('复制失败，请长按地址栏手动复制');
+        showToast(customMsg ? '复制失败，请手动长按复制' : '复制失败，请长按地址栏手动复制');
       });
       return;
     }
@@ -224,8 +225,27 @@
     });
   }
 
+  function loadContactQRImage(url) {
+    if (!url) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var img = new Image();
+      if (url.charAt(0) !== '/') {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = url;
+    });
+  }
+
   function renderPoster() {
-    return loadLogoImage().then(function (logo) {
+    return Promise.all([
+      loadLogoImage(),
+      loadContactQRImage(introData.contactQrUrl || '')
+    ]).then(function (loaded) {
+      var logo = loaded[0];
+      var contactQR = loaded[1];
+      var contactNumber = String(introData.contactNumber || '').trim();
       var regions = Array.isArray(introData.regions) ? introData.regions : [];
       var shownRegions = regions.slice(0, 10);
       var cols = 2;
@@ -236,11 +256,18 @@
         ? regionRows * regionCardH + (regionRows - 1) * regionRowGap
         : 100;
 
+      var ctaH = 152;
+      if (contactQR) {
+        ctaH = 224;
+      } else if (contactNumber) {
+        ctaH = 172;
+      }
+
       var W = 1080;
       var pad = 76;
       var innerW = W - pad * 2;
       // 动态计算总高度，给每个模块预留充足上下呼吸感
-      var H = 1910 + regionGridH;
+      var H = 1910 + regionGridH + (ctaH - 152);
 
       var canvas = document.createElement('canvas');
       canvas.width = W;
@@ -462,13 +489,55 @@
       ctx.fillText('iOS / macOS / Windows / Android / 软路由一键导入', pad + 32, y + 106);
 
       y += 152 + 40;
-      fillRoundRect(ctx, pad, y, innerW, 152, 22, 'rgba(56, 189, 248, 0.14)', 'rgba(56, 189, 248, 0.45)');
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 31px ' + fontFamily;
-      ctx.fillText('立即联系专属顾问 / 推荐人开通', pad + 32, y + 60);
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = '500 22px ' + fontFamily;
-      ctx.fillText((introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, y + 108);
+      fillRoundRect(ctx, pad, y, innerW, ctaH, 22, 'rgba(56, 189, 248, 0.14)', 'rgba(56, 189, 248, 0.45)');
+      if (contactQR) {
+        var qrBoxSize = 168;
+        var qrBoxX = pad + innerW - qrBoxSize - 28;
+        var qrBoxY = y + (ctaH - qrBoxSize) / 2;
+        fillRoundRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 16, '#ffffff');
+        var qrPad = 12;
+        var maxDraw = qrBoxSize - qrPad * 2;
+        var natW = contactQR.naturalWidth || maxDraw;
+        var natH = contactQR.naturalHeight || maxDraw;
+        var scale = Math.min(maxDraw / natW, maxDraw / natH);
+        var drawW = natW * scale;
+        var drawH = natH * scale;
+        ctx.drawImage(contactQR, qrBoxX + (qrBoxSize - drawW) / 2, qrBoxY + (qrBoxSize - drawH) / 2, drawW, drawH);
+
+        var textMaxW = qrBoxX - (pad + 32) - 24;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 31px ' + fontFamily;
+        ctx.fillText(contactNumber ? '扫码或添加联系开通' : '立即扫码联系开通', pad + 32, y + 60);
+        if (contactNumber) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '700 26px ' + fontFamily;
+          var nextY = drawWrappedText(ctx, '联系号码：' + contactNumber, pad + 32, y + 108, textMaxW, 34);
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = '500 21px ' + fontFamily;
+          drawWrappedText(ctx, (introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, Math.max(nextY + 8, y + 154), textMaxW, 30);
+        } else {
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = '500 22px ' + fontFamily;
+          drawWrappedText(ctx, (introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, y + 112, textMaxW, 32);
+        }
+      } else if (contactNumber) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 31px ' + fontFamily;
+        ctx.fillText('立即联系专属顾问 / 推荐人开通', pad + 32, y + 54);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 26px ' + fontFamily;
+        ctx.fillText('联系号码：' + contactNumber, pad + 32, y + 98);
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = '500 21px ' + fontFamily;
+        ctx.fillText((introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, y + 138);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 31px ' + fontFamily;
+        ctx.fillText('立即联系专属顾问 / 推荐人开通', pad + 32, y + 60);
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = '500 22px ' + fontFamily;
+        ctx.fillText((introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, y + 108);
+      }
 
       return new Promise(function (resolve, reject) {
         if (canvas.toBlob) {
