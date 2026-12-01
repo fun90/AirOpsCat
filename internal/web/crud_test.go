@@ -119,6 +119,33 @@ func TestServerAndTagFlows(t *testing.T) {
 	}
 }
 
+func TestNodeListOutboundLinks(t *testing.T) {
+	h, a := newTestServer(t)
+	c := login(t, h, "admin@example.com")
+	if _, err := a.DB.Exec(`INSERT INTO node (id, name, type, protocol, out_id) VALUES
+		(7, 'landing-node', 1, 'shadowsocks', NULL),
+		(12, 'proxy-node', 0, 'vless', 7),
+		(13, 'proxy-without-outbound', 0, 'vless', NULL)`); err != nil {
+		t.Fatal(err)
+	}
+
+	listURL := "/admin/nodes?q=proxy&type=0"
+	list := do(h, "GET", listURL, nil, c, nil)
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `>proxy-without-outbound</a>`) {
+		t.Fatalf("列表应正常渲染没有出站的代理节点，状态码 %d", list.Code)
+	}
+	editURL := "/admin/nodes/7/edit?back=" + url.QueryEscape(listURL)
+	link := `href="` + editURL + `">landing-node</a>`
+	if n := strings.Count(list.Body.String(), link); n != 2 {
+		t.Fatalf("桌面端和手机端应各有一个指向落地节点的链接，找到 %d 个", n)
+	}
+	edit := do(h, "GET", editURL, nil, c, nil)
+	if edit.Code != http.StatusOK || !strings.Contains(edit.Body.String(), `name="name" value="landing-node"`) ||
+		!strings.Contains(edit.Body.String(), `href="/admin/nodes?q=proxy&amp;type=0"`) {
+		t.Fatalf("应打开落地节点编辑页并可返回筛选后的列表，状态码 %d", edit.Code)
+	}
+}
+
 func TestNodeFlows(t *testing.T) {
 	h, a := newTestServer(t)
 	c := login(t, h, "admin@example.com")

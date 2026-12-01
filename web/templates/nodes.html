@@ -58,7 +58,7 @@
                 <div class="row gx-2 gx-lg-3 gy-1 flex-fill align-items-start align-items-lg-center min-w-0">
                     <div class="col col-lg-3 min-w-0">
                         <div class="d-flex align-items-center gap-2 min-w-0">{{template "deployDot" $st}}<a class="text-truncate fw-medium" href="{{navURL (printf "/admin/nodes/%d/edit" .ID) $.PageURL}}">{{.Name}}</a><span class="d-none d-lg-inline-flex">{{template "inboundBadge" .}}</span>{{if .Disabled}}<span class="badge bg-secondary-lt flex-shrink-0">已禁用</span>{{end}}</div>
-                        {{if .OutName}}<div class="d-none d-lg-flex align-items-center gap-1 small mt-1 min-w-0"><svg class="coss-icon text-secondary flex-shrink-0" role="img" aria-label="出站至"><use href="/static/icons/lucide.svg?v=3#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" .OutID) $.PageURL}}">{{.OutName}}</a></div>{{end}}
+                        {{if .OutName}}<div class="d-none d-lg-flex align-items-center gap-1 small mt-1 min-w-0"><svg class="coss-icon text-secondary flex-shrink-0" role="img" aria-label="出站至"><use href="/static/icons/lucide.svg?v=3#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" (deref .OutID)) $.PageURL}}">{{.OutName}}</a></div>{{end}}
                     </div>
                     <div class="col-auto order-lg-last node-actions">
                       <div class="d-flex gap-1 align-items-center justify-content-end">
@@ -90,7 +90,7 @@
                             <span class="d-lg-none">{{template "inboundBadge" .}}</span>
                             {{template "placementCell" (dict "N" . "Sum" $ps "Briefs" $br "Pointed" (and $fo $pt) "Rounds" $.ProbeFailRounds)}}
                             {{if and $on.Reported (gt $on.Accounts 0)}}<span class="d-lg-none text-secondary">{{template "nodeOnline" $on}}</span>{{end}}
-                            {{if .OutName}}<span class="d-lg-none d-inline-flex align-items-center gap-1 min-w-0 text-secondary"><svg class="coss-icon flex-shrink-0" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" .OutID) $.PageURL}}">{{.OutName}}</a></span>{{end}}
+                            {{if .OutName}}<span class="d-lg-none d-inline-flex align-items-center gap-1 min-w-0 text-secondary"><svg class="coss-icon flex-shrink-0" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" (deref .OutID)) $.PageURL}}">{{.OutName}}</a></span>{{end}}
                         </div>
                     </div>
                     <div class="col-lg-2 small d-none d-lg-block">{{if $on.Reported}}{{template "nodeOnline" $on}}{{else if $on.Text}}{{$on.Text}}{{else}}<span class="text-secondary">—</span>{{end}}</div>
