@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -86,6 +87,52 @@ func TestAccountRenewHints(t *testing.T) {
 	a.DB.QueryRow(`SELECT disabled FROM account WHERE id=4`).Scan(&disabled)
 	if !disabled {
 		t.Fatal("续期不应解除手动禁用")
+	}
+}
+
+func TestAccountRenewalReceipt(t *testing.T) {
+	s, h, c, csrf := autoDeployFixture(t, false)
+	now := time.Now().In(store.Shanghai)
+	if _, err := s.DB.Exec(`UPDATE account SET to_date=? WHERE id=1`, store.FormatTime(now.AddDate(0, 0, -1))); err != nil {
+		t.Fatal(err)
+	}
+	headers := map[string]string{"Accept": "application/json"}
+	post := func(form url.Values) accountRenewalReceipt {
+		t.Helper()
+		form.Set("csrf", csrf)
+		w := do(h, "POST", "/admin/accounts/1/renew", form, c, headers)
+		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("凭证响应 %d: %s", w.Code, w.Body.String())
+		}
+		if strings.Contains(w.Body.String(), "code-000000000001") || strings.Contains(w.Body.String(), `"accountNo"`) || strings.Contains(w.Body.String(), `"A1"`) {
+			t.Fatal("凭证响应含订阅码或账户编号")
+		}
+		var receipt accountRenewalReceipt
+		if err := json.Unmarshal(w.Body.Bytes(), &receipt); err != nil {
+			t.Fatal(err)
+		}
+		return receipt
+	}
+
+	firstDate := now.AddDate(0, 2, 0).Format(formDateLayout)
+	first := post(url.Values{"to_date": {firstDate}, "from": {"list"}, "back": {"/admin/accounts?tag=1"}, "amount": {"30.5"}, "payment_method": {"WeChat"}})
+	back, err := url.Parse(first.Back)
+	if err != nil || back.Path != "/admin/accounts" || back.Query().Get("tag") != "1" || back.Query().Get("err") != first.Message ||
+		first.Remark != "甲" || first.Date != firstDate || first.Amount != "30.50" || !strings.Contains(first.Message, "1 台服务器待部署") {
+		t.Fatalf("列表续期凭证: %+v", first)
+	}
+
+	if _, err := s.DB.Exec(`UPDATE account SET remark='' WHERE id=1`); err != nil {
+		t.Fatal(err)
+	}
+	secondDate := now.AddDate(0, 3, 0).Format(formDateLayout)
+	second := post(url.Values{"to_date": {secondDate}})
+	if second.Remark != "" || second.Date != secondDate || second.Amount != "" || !strings.HasPrefix(second.Back, "/admin/accounts/1/edit?") {
+		t.Fatalf("编辑页续期凭证: %+v", second)
+	}
+	w := do(h, "POST", "/admin/accounts/1/renew", url.Values{"csrf": {csrf}, "to_date": {secondDate}}, c, headers)
+	if w.Code != http.StatusSeeOther || !strings.Contains(redirectQuery(t, w).Get("err"), "必须晚于原到期时间") {
+		t.Fatalf("续期失败应只返回错误跳转: %d %s", w.Code, w.Body.String())
 	}
 }
 

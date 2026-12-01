@@ -82,6 +82,10 @@ func redirectEdit(w http.ResponseWriter, r *http.Request, fallback, key, msg str
 
 // redirectMsg 保留同一目标页的列表条件或详情上下文，由调用方决定跳转页面。
 func redirectMsg(w http.ResponseWriter, r *http.Request, destination, key, msg string) {
+	redirectNotice(w, r, noticeDestination(r, destination), key, msg)
+}
+
+func noticeDestination(r *http.Request, destination string) string {
 	target := adminPageURL(destination)
 	if target != nil && target.RawQuery == "" {
 		if posted := adminPageURL(r.PostFormValue("back")); posted != nil && posted.Path == target.Path {
@@ -92,19 +96,27 @@ func redirectMsg(w http.ResponseWriter, r *http.Request, destination, key, msg s
 			}
 		}
 	}
-	redirectNotice(w, r, destination, key, msg)
+	return destination
 }
 
 func redirectNotice(w http.ResponseWriter, r *http.Request, destination, key, msg string) {
-	u, err := url.Parse(destination)
+	target, err := noticeURL(destination, key, msg)
 	if err != nil {
 		http.Error(w, "跳转地址无效", http.StatusInternalServerError)
 		return
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func noticeURL(destination, key, msg string) (string, error) {
+	u, err := url.Parse(destination)
+	if err != nil {
+		return "", err
 	}
 	q := u.Query()
 	q.Del("msg")
 	q.Del("err")
 	q.Set(key, msg)
 	u.RawQuery = q.Encode()
-	http.Redirect(w, r, u.String(), http.StatusSeeOther)
+	return u.String(), nil
 }

@@ -287,10 +287,23 @@ func UpdateAccount(ctx context.Context, db *sql.DB, id int64, a *Account) error 
 // RenewAccount 设置新的到期时间（须晚于当前时刻及已有到期时间），不改手动禁用状态；长期有效账户拒绝续期。
 // amountCents 非 nil 时按「起点取 max(旧到期, 当前)」记一笔收入；未禁用的已到期账户恢复有效时相关节点置为待部署。
 func RenewAccount(ctx context.Context, db *sql.DB, id int64, newToDate time.Time, amountCents *int64, paymentMethod string) error {
+	_, err := RenewAccountWithResult(ctx, db, id, newToDate, amountCents, paymentMethod)
+	return err
+}
+
+// AccountRenewal 是本次提交时的账户状态，供续期凭证使用。
+type AccountRenewal struct {
+	Remark   string
+	ToDate   time.Time
+	Disabled bool
+}
+
+func RenewAccountWithResult(ctx context.Context, db *sql.DB, id int64, newToDate time.Time, amountCents *int64, paymentMethod string) (AccountRenewal, error) {
 	if err := validatePayment(amountCents, paymentMethod); err != nil {
-		return err
+		return AccountRenewal{}, err
 	}
-	return inTx(ctx, db, func(tx *sql.Tx) error {
+	var result AccountRenewal
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		old, err := loadAccount(ctx, tx, id)
 		if err != nil {
 			return err
@@ -298,8 +311,16 @@ func RenewAccount(ctx context.Context, db *sql.DB, id int64, newToDate time.Time
 		if old == nil {
 			return sql.ErrNoRows
 		}
-		return renewAccountTx(ctx, tx, old, newToDate, amountCents, paymentMethod, nowFunc())
+		if err := renewAccountTx(ctx, tx, old, newToDate, amountCents, paymentMethod, nowFunc()); err != nil {
+			return err
+		}
+		result = AccountRenewal{Remark: old.Remark, ToDate: newToDate.In(Shanghai), Disabled: old.Disabled}
+		return nil
 	})
+	if err != nil {
+		return AccountRenewal{}, err
+	}
+	return result, nil
 }
 
 // renewAccountTx 是单个与批量续期共用的校验与写入，调用方已校验付款信息。

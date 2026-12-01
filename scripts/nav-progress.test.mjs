@@ -15,6 +15,7 @@ const cheapButtonTemplate = readFileSync(new URL('web/templates/node_form.html',
 const cheapButtons = '<div class="placement-card"><div class="placement-fields">' + [false, true].map(set => '<div data-cheap data-time-range><input type="hidden" data-tr-start value="' + (set ? '01:00' : '') + '"><input type="hidden" data-tr-end value="' + (set ? '06:00' : '') + '">' + cheapButtonTemplate
   .replace(/\{\{if \$cheap\}\}.*?\{\{end\}\}/, set ? '01:00–06:00' : '便宜时段') + '</div>').join('') + '</div></div>';
 const progress = layout.match(/<div id="nav-progress"[\s\S]*?<\/div>\s*<\/div>/)[0];
+const renewalReceipt = layout.match(/\{\{define "accountRenewalReceipt"\}\}([\s\S]*?)\{\{end\}\}/)[1];
 const content = `<textarea data-json-editor>{"ok":true}</textarea><select data-search><option value="1">一</option><option value="2">二</option></select>
 <form method="post" action="/admin/saved"><button type="submit">保存</button></form>`;
 function html(name, extra = '') {
@@ -68,13 +69,26 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
     if (req.method === 'POST') {
       let body = '';
       req.on('data', chunk => { body += chunk; });
-      req.on('end', () => { posts++; postPaths.push(url.pathname); postBodies.push(body); res.end(html('saved')); });
+      req.on('end', () => {
+        posts++;
+        postPaths.push(url.pathname);
+        postBodies.push(body);
+        if (url.pathname === '/admin/accounts/42/renew' && req.headers.accept === 'application/json') {
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({remark:'测试账户', date:'2030-02-15', amount:'25.00', message:'续期已保存', back:'/admin/saved'}));
+        } else {
+          res.end(html('saved'));
+        }
+      });
       return;
     }
     if (name === 'failed' && req.headers['sec-fetch-dest'] !== 'document') { res.writeHead(503).end('失败'); return; }
     if (name === 'expired') { res.writeHead(302, { Location: '/login' }).end(); return; }
     if (name === 'login') { res.end('<title>登录</title><p>登录</p>'); return; }
     let body = html(name, name === 'node-batch' ? batchContent('node') : name === 'account-batch' ? batchContent('account') : name === 'account-renew' ? accountRenewContent() : name === 'cheap-button' ? cheapButtons : name === 'reality' ? realityContent() : '');
+    if (name === 'renewal-receipt') {
+      body = html(name, accountRenewContent().replace('<form class="modal-content"', '<form data-renew-receipt-form class="modal-content"') + renewalReceipt);
+    }
     if (name === 'changed') body = body.replace('/static/css/app.css', '/static/css/app.css?v=changed');
     if (name === 'slow') setTimeout(() => res.end(body), 900);
     else res.end(body);
@@ -390,6 +404,78 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
       await ready('saved');
       assert.equal(postPaths.at(-1), '/admin/accounts/42/renew');
       assert.equal(new URLSearchParams(postBodies.at(-1)).get('to_date'), '2030-02-15');
+    });
+    await t.test('续期凭证只提交一次并向系统分享传递 PNG', async () => {
+      await open('/admin/renewal-receipt');
+      const before = posts;
+      await evaluate(`{
+        Object.defineProperty(navigator, 'canShare', {value: data => data.files[0].type === 'image/png'});
+        Object.defineProperty(navigator, 'share', {value: async data => {window.sharedFile = data.files[0];}});
+        const fillText = CanvasRenderingContext2D.prototype.fillText;
+        window.receiptText = [];
+        CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+          window.receiptText.push(text);
+          return fillText.call(this, text, ...args);
+        };
+        document.querySelector('[data-renew-id="42"]').click();
+        const form = document.querySelector('#accountRenewModal form');
+        form.requestSubmit();
+        form.requestSubmit();
+      }`);
+      await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 720`);
+      assert.equal(posts, before + 1);
+      assert.equal(await evaluate(`document.querySelector('#accountRenewModal').classList.contains('show')`), false);
+      assert.match(await evaluate(`document.querySelector('[data-receipt-image]').alt`), /账户备注 测试账户.*2030-02-15.*25.00 元/);
+      assert.deepEqual(await evaluate('window.receiptText.slice(-4)'), ['账户备注', '测试账户', '续期金额', '25.00 元']);
+      await evaluate(`document.querySelector('[data-receipt-share]').click()`);
+      assert.deepEqual(await evaluate(`[window.sharedFile.type, window.sharedFile.name]`), ['image/png', '账户续期凭证.png']);
+      await evaluate(`document.querySelector('#accountRenewalReceipt button[data-bs-dismiss]').click()`);
+      await ready('saved');
+    });
+    await t.test('iOS 凭证在弹窗内长按保存，支持文件分享时显示系统入口', async () => {
+      for (const shareSupported of [false, true]) {
+        await open('/admin/renewal-receipt');
+        await evaluate(`{
+          if (${shareSupported}) {
+            Object.defineProperty(navigator, 'platform', {value: 'MacIntel'});
+            Object.defineProperty(navigator, 'maxTouchPoints', {value: 5});
+            Object.defineProperty(navigator, 'canShare', {value: data => data.files[0].type === 'image/png'});
+            Object.defineProperty(navigator, 'share', {value: async data => {window.sharedFile = data.files[0];}});
+          } else {
+            Object.defineProperty(navigator, 'userAgent', {value: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15'});
+            Object.defineProperty(navigator, 'share', {value: undefined});
+          }
+          document.querySelector('[data-renew-id="42"]').click();
+          document.querySelector('#accountRenewModal form').requestSubmit();
+        }`);
+        await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 720`);
+        assert.equal(await evaluate(`document.querySelector('[data-receipt-image]').src.startsWith('data:image/png;base64,')`), true);
+        assert.equal(await evaluate(`document.querySelector('[data-receipt-download]').hidden`), true);
+        assert.match(await evaluate(`document.querySelector('[data-receipt-hint]').textContent`), /长按上方图片/);
+        assert.equal(await evaluate(`document.querySelector('[data-receipt-share]').hidden`), !shareSupported);
+        if (shareSupported) {
+          assert.equal(await evaluate(`document.querySelector('[data-receipt-share]').textContent`), '保存或分享');
+          await evaluate(`document.querySelector('[data-receipt-share]').click()`);
+          assert.equal(await evaluate('window.sharedFile.type'), 'image/png');
+        }
+        await evaluate(`document.querySelector('#accountRenewalReceipt .modal-footer button').click()`);
+        await ready('saved');
+      }
+    });
+    await t.test('制图失败仍显示已保存且完成后不再提交续期', async () => {
+      await open('/admin/renewal-receipt');
+      const before = posts;
+      await evaluate(`{
+        HTMLCanvasElement.prototype.toBlob = callback => callback(null);
+        document.querySelector('[data-renew-id="42"]').click();
+        document.querySelector('#accountRenewModal form').requestSubmit();
+      }`);
+      await waitFor(`document.querySelector('[data-receipt-status]').textContent.includes('凭证图片生成失败')`);
+      assert.equal(await evaluate(`document.querySelector('[data-receipt-status]').textContent`), '续期已保存。凭证图片生成失败。');
+      assert.equal(await evaluate(`document.querySelector('[data-receipt-download]').hidden`), true);
+      await evaluate(`document.querySelector('#accountRenewalReceipt .modal-footer button').click()`);
+      await ready('saved');
+      assert.equal(posts, before + 1);
     });
     await t.test('登录失效跳转到登录页', async () => {
       await open('/admin/a'); await click('/admin/expired');

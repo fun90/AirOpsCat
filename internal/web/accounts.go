@@ -548,51 +548,65 @@ func renewBack(r *http.Request) string {
 	return back
 }
 
+type accountRenewalReceipt struct {
+	Remark  string `json:"remark"`
+	Date    string `json:"date"`
+	Amount  string `json:"amount,omitempty"`
+	Message string `json:"message"`
+	Back    string `json:"back"`
+}
+
 func (s *Server) accountRenew(w http.ResponseWriter, r *http.Request) {
 	back := renewBack(r)
-	to, err := sqlDateEnd(formValue(r, "to_date"))
-	amount, e := parseAmount(formValue(r, "amount"))
-	if err == nil {
-		err = e
+	to, err := parseFormDateEnd(formValue(r, "to_date"))
+	if err != nil {
+		redirectMsg(w, r, back, "err", "请填写有效的新到期时间")
+		return
 	}
+	amount, err := parseAmount(formValue(r, "amount"))
+	if err != nil {
+		redirectMsg(w, r, back, "err", err.Error())
+		return
+	}
+	id := idFrom(r)
 	sc := s.beginDeploy(r.Context())
-	sc.account(idFrom(r))
-	if err == nil {
-		err = renewAccount(r, s, to, amount)
+	sc.account(id)
+	result, err := store.RenewAccountWithResult(r.Context(), s.DB, id, to, amount, formValue(r, "payment_method"))
+	if s.redirectError(w, r, back, err, store.ErrInvalid, store.ErrConflict) {
+		return
 	}
-	msg := "续期已保存"
-	if err == nil && sc.on {
+	key, msg := "msg", "续期已保存"
+	if sc.on {
 		msg += sc.finish("续期账户 #"+r.PathValue("id"), "")
-	} else if err == nil {
-		// 续期可能让已过期账户重新生效，此时节点上还没有该账户：提示部署（列表弹窗续期留在列表，编辑页回编辑页）
-		if ids, e := s.accountPendingServers(r, idFrom(r), nil); e == nil && len(ids) > 0 {
-			redirectMsg(w, r, back, "err", fmt.Sprintf("续期已保存，%d 台服务器待部署，尚未生效，请点「立即部署」", len(ids)))
-			return
-		}
+	} else if ids, e := s.accountPendingServers(r, id, nil); e == nil && len(ids) > 0 {
+		// 续期恢复的账户需要部署后才能在节点上使用。
+		key, msg = "err", fmt.Sprintf("续期已保存，%d 台服务器待部署，尚未生效，请点「立即部署」", len(ids))
 	}
-	if err == nil {
-		// 续期不解除手动禁用
-		if a, e := store.AccountByID(r.Context(), s.DB, idFrom(r)); e != nil {
-			err = e
-		} else if a != nil && a.Disabled {
-			msg += "；账户仍处于禁用状态，启用后才可用"
-		}
+	if result.Disabled {
+		msg += "；账户仍处于禁用状态，启用后才可用"
 	}
-	if !s.redirectError(w, r, back, err, store.ErrInvalid, store.ErrConflict) {
-		redirectMsg(w, r, back, "msg", msg)
+	if r.Header.Get("Accept") != "application/json" {
+		redirectMsg(w, r, back, key, msg)
+		return
 	}
+
+	target, err := noticeURL(noticeDestination(r, back), key, msg)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	receipt := accountRenewalReceipt{Remark: result.Remark, Date: result.ToDate.Format(formDateLayout), Message: msg, Back: target}
+	if amount != nil {
+		receipt.Amount = store.FormatCents(*amount)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(receipt)
 }
 
 func resetAccountCode(r *http.Request, s *Server) error {
 	_, err := store.ResetAuthCode(r.Context(), s.DB, idFrom(r))
 	return err
-}
-func renewAccount(r *http.Request, s *Server, to string, amount *int64) error {
-	t, err := store.ParseTime(to)
-	if err != nil {
-		return fmt.Errorf("%w：请填写有效的新到期时间", store.ErrInvalid)
-	}
-	return store.RenewAccount(r.Context(), s.DB, idFrom(r), t, amount, formValue(r, "payment_method"))
 }
 
 // accountUsage 沿用订阅的周期与配额快照口径，点击时读取即时用量。

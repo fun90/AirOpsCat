@@ -269,7 +269,7 @@
         {{if or (and $.Account $.Account.ToDate) $.Usage}}
         <div class="card acct-ops-card">
             {{if and $.Account $.Account.ToDate}}
-            <form method="post" action="/admin/accounts/{{.ID}}/renew" class="acct-ops-section" id="renew">
+            <form method="post" action="/admin/accounts/{{.ID}}/renew" class="acct-ops-section" id="renew" data-renew-receipt-form>
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <div class="acct-sec-head mb-2">
                     <h3 class="acct-sec-title">续期</h3>
@@ -303,7 +303,7 @@
                     </div>
                 </div>
                 <div class="acct-ops-foot mt-3">
-                    <button class="btn btn-primary">保存续期</button>
+                    <button type="submit" class="btn btn-primary">保存续期</button>
                 </div>
             </form>
             {{end}}
@@ -418,6 +418,7 @@
         </div>
         {{end}}
     </aside>
+    {{template "accountRenewalReceipt" $}}
     {{end}}
 </div>
 {{end}}{{end}}

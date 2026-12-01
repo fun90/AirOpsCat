@@ -70,7 +70,7 @@
   </div>
   <div class="modal-footer"><button type="button" class="btn me-auto" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">续期</button></div>
 </form></div></div>
-<div class="modal fade" id="accountRenewModal" tabindex="-1" aria-labelledby="accountRenewTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="list"><input type="hidden" name="back" value="/admin/accounts{{with .Query}}?{{.}}{{end}}">
+<div class="modal fade" id="accountRenewModal" tabindex="-1" aria-labelledby="accountRenewTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" data-renew-receipt-form><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="list"><input type="hidden" name="back" value="/admin/accounts{{with .Query}}?{{.}}{{end}}">
   <div class="modal-header"><h5 class="modal-title text-truncate" id="accountRenewTitle">续期 · <span data-renew-name></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
   <div class="modal-body">
     <div class="mb-3"><label class="form-label" for="list_renew_to">新到期日期</label><input type="date" class="form-control" name="to_date" id="list_renew_to" required><div class="form-hint" data-renew-current></div>
@@ -80,4 +80,5 @@
   </div>
   <div class="modal-footer"><button type="button" class="btn me-auto" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">保存续期</button></div>
 </form></div></div>
+{{template "accountRenewalReceipt" .}}
 {{end}}
