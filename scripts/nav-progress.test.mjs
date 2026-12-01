@@ -511,6 +511,6 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
     chrome.kill();
     server.closeAllConnections(); server.close();
     await exited;
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });
