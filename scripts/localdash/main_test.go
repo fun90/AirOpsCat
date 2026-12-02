@@ -24,8 +24,10 @@ func TestExtractSnapshot(t *testing.T) {
 		t.Fatalf("Online 解析异常：%+v, onlineAt=%q", got.Online, got.OnlineAt)
 	}
 	var topo struct {
-		ServerCountries []struct{ Code string `json:"code"` } `json:"serverCountries"`
-		PlacementCount  int                                  `json:"placementCount"`
+		ServerCountries []struct {
+			Code string `json:"code"`
+		} `json:"serverCountries"`
+		PlacementCount int `json:"placementCount"`
 	}
 	if err := json.Unmarshal(got.Topology, &topo); err != nil || len(topo.ServerCountries) != 1 || topo.ServerCountries[0].Code != "HK" || topo.PlacementCount != 3 {
 		t.Fatalf("Topology 解析异常：%s", string(got.Topology))
