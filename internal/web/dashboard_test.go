@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"html"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -141,5 +143,68 @@ func TestPageVersionDisplay(t *testing.T) {
 	c := login(t, h, "admin@example.com")
 	if body := do(h, "GET", "/admin", nil, c, nil).Body.String(); !strings.Contains(body, ">v4.0.82</footer>") {
 		t.Fatal("管理页底部应显示版本号")
+	}
+}
+
+func TestDashboardLocalSnapshotFallback(t *testing.T) {
+	_, a := newTestServer(t)
+	s, err := New(a.DB, a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapPath := filepath.Join(t.TempDir(), "dashboard.json")
+	snapJSON := `{
+		"online":{"accounts":12,"servers":3,"connections":34},
+		"onlineAt":"22:10",
+		"topology":{
+			"clientCountries":[{"code":"CN","name":"中国","accounts":12,"connections":34}],
+			"serverCountries":[{"code":"SG","name":"新加坡","accounts":12,"connections":34,"placementCount":2,"serverCount":3}],
+			"countryFlows":[{"from":"CN","to":"SG","accounts":12,"connections":34,"weight":2}],
+			"details":{"SG":{"country":{"code":"SG","name":"新加坡","accounts":12,"connections":34,"placementCount":2,"serverCount":3},"clientCountries":[],"placements":[],"servers":[],"clientLinks":[],"serverLinks":[]}},
+			"placementCount":2,
+			"serverCount":3
+		}
+	}`
+	if err := os.WriteFile(snapPath, []byte(snapJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.LocalDashboardFile = snapPath
+	h := s.Handler()
+	c := login(t, h, "admin@example.com")
+
+	body := html.UnescapeString(do(h, "GET", "/admin", nil, c, nil).Body.String())
+	for _, want := range []string{
+		"2 部署位 · 3 服务器", "新加坡", "3 台上报", `12 <span class="dash-kpi-unit">账户</span>`, "34 连接 · 22:10",
+		`"from":"CN","to":"SG"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("本地快照回退概览缺少 %q", want)
+		}
+	}
+	if strings.Contains(body, "暂无在线上报") {
+		t.Fatal("有本地快照时不应显示暂无在线上报")
+	}
+
+	// 一旦进程内 Guard 收到实时上报，应优先展示实时数据而非回退快照
+	if _, err := a.DB.Exec(`INSERT INTO server(id,name,ip,region) VALUES(1,'日本机','203.0.113.9','日本')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(`INSERT INTO node(id,name,type,protocol,port) VALUES(1,'日本',0,'vless-reality',443)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(`INSERT INTO account(account_no,uuid,auth_code,period_type,to_date) VALUES('a9','u9','c9','MONTHLY','2030-01-01 00:00:00')`); err != nil {
+		t.Fatal(err)
+	}
+	const clientIP = "198.51.100.9"
+	conn1 := int64(1)
+	if err := s.Guard.Report(context.Background(), "203.0.113.9", []guard.AccountReport{{AccountNo: "a9", Connections: 1, IPs: []string{clientIP}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Guard.ReportTags(context.Background(), "203.0.113.9", []store.GuardOnlineAccount{{AccountNo: "a9", NodeTag: "node_1", ConnectionCount: &conn1, ClientIPs: []string{clientIP}}}); err != nil {
+		t.Fatal(err)
+	}
+	liveBody := html.UnescapeString(do(h, "GET", "/admin", nil, c, nil).Body.String())
+	if !strings.Contains(liveBody, "日本机") || strings.Contains(liveBody, "3 台上报") {
+		t.Fatal("收到实时上报后应优先使用实时数据")
 	}
 }

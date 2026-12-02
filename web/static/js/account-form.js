@@ -34,21 +34,29 @@ window.AirOpsPage.register(function(){
  renewBtns.forEach(function(b){b.addEventListener('click',function(){
   to.value=renewTo(to.dataset.base,Number(b.dataset.renewMonths));
   renewBtns.forEach(function(x){x.classList.toggle('is-active',x===b);});
+  window.AirOpsMotion?.syncPill(b.closest('.acct-quick-bar'),b,{animate:true});
  });});
- if(to){to.addEventListener('change',function(){renewBtns.forEach(function(x){x.classList.remove('is-active');});});}
+ if(to){to.addEventListener('change',function(){
+  renewBtns.forEach(function(x){x.classList.remove('is-active');});
+  var bar=renewBtns[0]?.closest('.acct-quick-bar');
+  if(bar){window.AirOpsMotion?.syncPill(bar,null,{animate:true});}
+ });}
  // 开户时长从开始时间起算
  var termBtns=document.querySelectorAll('[data-term-months]');
  termBtns.forEach(function(b){b.addEventListener('click',function(){
   var base=shParse(document.querySelector('#from_date').value)||shNow();
   document.querySelector('#to_date').value=fmt(addMonths(base,Number(b.dataset.termMonths)));
   termBtns.forEach(function(x){x.classList.toggle('is-active',x===b);});
+  window.AirOpsMotion?.syncPill(b.closest('.acct-quick-bar'),b,{animate:true});
  });});
  // 账户列表续期弹窗：按行数据填充，金额按上笔流水月单价折算（月数不可知时原样带出）
  var modal=document.querySelector('#accountRenewModal');
  if(modal){var form=modal.querySelector('form'),row={};
   var amount=form.querySelector('[name=amount]'),method=form.querySelector('[name=payment_method]'),date=form.querySelector('[name=to_date]');
-  function pick(n){row.n=n;date.value=renewTo(row.to,n);
-   form.querySelectorAll('[data-list-renew-months]').forEach(function(b){b.classList.toggle('active',Number(b.dataset.listRenewMonths)===n);});
+  function pick(n,animate){row.n=n;date.value=renewTo(row.to,n);
+   var activeBtn=null;
+   form.querySelectorAll('[data-list-renew-months]').forEach(function(b){var on=Number(b.dataset.listRenewMonths)===n;b.classList.toggle('active',on);if(on){activeBtn=b;}});
+   if(activeBtn){window.AirOpsMotion?.syncPill(activeBtn.closest('.btn-group,.btn-group-sm'),activeBtn,{animate:Boolean(animate)});}
    if(row.cents&&row.months){amount.value=(Math.round(row.cents*n/row.months)/100).toFixed(2);}}
   function open(e){var b=e.relatedTarget;if(!b||!b.dataset.renewId){return;}
    row={to:b.dataset.renewTo,cents:Number(b.dataset.renewCents)||0,months:Number(b.dataset.renewMonthsLast)||0};
@@ -56,8 +64,8 @@ window.AirOpsPage.register(function(){
    modal.querySelector('[data-renew-name]').textContent=b.dataset.renewName;
    modal.querySelector('[data-renew-current]').textContent='原到期 '+(b.dataset.renewTo||'').slice(0,10);
    amount.value=row.cents?(row.cents/100).toFixed(2):'';method.value=b.dataset.renewMethod||'';
-   pick([1,3,6,12].indexOf(row.months)>=0?row.months:1);}
-  function click(e){var b=e.target.closest('[data-list-renew-months]');if(b){pick(Number(b.dataset.listRenewMonths));}}
+   pick([1,3,6,12].indexOf(row.months)>=0?row.months:1,false);}
+  function click(e){var b=e.target.closest('[data-list-renew-months]');if(b){pick(Number(b.dataset.listRenewMonths),true);}}
   modal.addEventListener('show.bs.modal',open);form.addEventListener('click',click);}
  // 批量续期：仅「每户记同一金额」时启用金额与付款方式
  var rec=document.querySelector('[data-batch-renew-record]');

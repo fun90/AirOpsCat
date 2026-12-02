@@ -91,6 +91,9 @@ func run() error {
 	outboundOff := os.Getenv("AIROPSCAT_OUTBOUND_DISABLED") == "1"
 	deploy.OutboundDisabled, dns.OutboundDisabled = outboundOff, outboundOff
 	srv.NotifyDisabled = outboundOff || os.Getenv("AIROPSCAT_NOTIFY_DISABLED") == "1"
+	if outboundOff {
+		srv.LocalDashboardFile = os.Getenv("AIROPSCAT_LOCAL_DASHBOARD_FILE")
+	}
 	srv.DNSAutoDomains = os.Getenv("AIROPSCAT_DNS_AUTO_DOMAINS")
 	srv.ScriptDir = os.Getenv("AIROPSCAT_SCRIPTS_DIR")
 	srv.MonitorServers = os.Getenv("AIROPSCAT_MONITOR_SERVERS")

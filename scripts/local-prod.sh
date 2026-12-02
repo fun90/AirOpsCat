@@ -57,19 +57,36 @@ scripts_dir="${AIROPSCAT_SCRIPTS_DIR:-$PWD/../profile/airopscat/shell}"
 # 管理员会话令牌供 curl -b "airopscat_session=$(cat $dir/token)" 与 scripts/screenshot.mjs 自查页面，12 小时有效
 rm -f "$dir/token"
 AIROPSCAT_SECRET_KEY="$secret" AIROPSCAT_DB="$dir/prod.db" go run ./scripts/localtoken "$dir/token"
+if (( ! no_pull )); then
+	remote_listen=$(ssh "${ssh_opts[@]}" "$host" "grep '^AIROPSCAT_LISTEN=' $remote_env | tail -n 1 | cut -d= -f2- | tr -d '\r\n'" 2>/dev/null || true)
+	remote_addr=${remote_listen:-127.0.0.1:8080}
+	[[ "$remote_addr" == 0.0.0.0:* ]] && remote_addr="127.0.0.1:${remote_addr#0.0.0.0:}"
+	[[ "$remote_addr" == :* ]] && remote_addr="127.0.0.1$remote_addr"
+	# 通过 stdin 传 Cookie，避免凭据出现在远端进程命令行或落盘
+	if ! printf 'header = "Cookie: airopscat_session=%s"\n' "$(cat "$dir/token")" \
+		| ssh "${ssh_opts[@]}" "$host" "curl -fsS --max-time 10 -K - 'http://$remote_addr/admin'" \
+		| go run ./scripts/localdash "$dir/dashboard.json"; then
+		echo "告警：未拉取到线上运行情况实时快照，概览拓扑将显示为空" >&2
+		rm -f "$dir/dashboard.json"
+	fi
+fi
 lan_ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)
 if (( ! daemon )); then
 	[[ ${listen%:*} == 0.0.0.0 && -n "$lan_ip" ]] && echo "局域网访问 http://$lan_ip:$port"
 	echo "启动 http://$listen （数据库 $dir/prod.db，外发已禁用，会话令牌 $dir/token）"
 	AIROPSCAT_SECRET_KEY="$secret" AIROPSCAT_DB="$dir/prod.db" AIROPSCAT_LISTEN="$listen" \
-		AIROPSCAT_BACKUP_DIR="$dir/backup" AIROPSCAT_SCRIPTS_DIR="$scripts_dir" AIROPSCAT_TASKS_DISABLED=1 AIROPSCAT_OUTBOUND_DISABLED=1 \
+		AIROPSCAT_BACKUP_DIR="$dir/backup" AIROPSCAT_SCRIPTS_DIR="$scripts_dir" \
+		AIROPSCAT_LOCAL_DASHBOARD_FILE="$dir/dashboard.json" \
+		AIROPSCAT_TASKS_DISABLED=1 AIROPSCAT_OUTBOUND_DISABLED=1 \
 		exec go run ./cmd/airopscat
 fi
 
 log_file="$dir/run.log"
 : > "$log_file"
 AIROPSCAT_SECRET_KEY="$secret" AIROPSCAT_DB="$dir/prod.db" AIROPSCAT_LISTEN="$listen" \
-	AIROPSCAT_BACKUP_DIR="$dir/backup" AIROPSCAT_SCRIPTS_DIR="$scripts_dir" AIROPSCAT_TASKS_DISABLED=1 AIROPSCAT_OUTBOUND_DISABLED=1 \
+	AIROPSCAT_BACKUP_DIR="$dir/backup" AIROPSCAT_SCRIPTS_DIR="$scripts_dir" \
+	AIROPSCAT_LOCAL_DASHBOARD_FILE="$dir/dashboard.json" \
+	AIROPSCAT_TASKS_DISABLED=1 AIROPSCAT_OUTBOUND_DISABLED=1 \
 	nohup go run ./cmd/airopscat >"$log_file" 2>&1 </dev/null &
 runner_pid=$!
 ready=0

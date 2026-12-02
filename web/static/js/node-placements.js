@@ -1,5 +1,5 @@
 // 节点部署位增删：只在表单中暂存，点“保存”后随节点一起提交。
-import { Modal } from '/static/js/coss-ui.js';
+import { Modal } from '/static/js/coss-ui.js?v=5';
 
 window.AirOpsPage.register(() => {
 const pane = document.querySelector('#placements-pane');

@@ -45,6 +45,7 @@ type Server struct {
 	limitApplied        map[int64]string // 服务器最近一次成功应用的限速指纹
 	MonitorServers      string           // 显式启用 SSH 监控采集的服务器（ID 列表或 all），空表示关闭
 	NotifyDisabled      bool             // 开发/演示库带真实 Bark 配置时关闭外发通知
+	LocalDashboardFile  string           // 仅在 AIROPSCAT_OUTBOUND_DISABLED=1 本地验收模式生效；实时上报非空时忽略
 	Version             string           // 运行版本（由 main.version 注入），展示在页面底部
 	IntroStaticDir      string           // 产品介绍页静态产物输出目录；为空时仅内存静态缓存
 	DB                  *sql.DB

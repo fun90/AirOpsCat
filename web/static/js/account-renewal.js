@@ -1,4 +1,4 @@
-import { Modal } from '/static/js/coss-ui.js';
+import { Modal } from '/static/js/coss-ui.js?v=5';
 
 function roundRectPath(ctx, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2);
@@ -213,7 +213,7 @@ function receiptPNG({ remark, date, amount }) {
   }, 'image/png'));
 }
 
-async function showReceipt(dialog, receipt) {
+async function showReceipt(dialog, receipt, opts = null) {
   const status = dialog.querySelector('[data-receipt-status]');
   const preview = dialog.querySelector('[data-receipt-image]');
   const share = dialog.querySelector('[data-receipt-share]');
@@ -225,7 +225,7 @@ async function showReceipt(dialog, receipt) {
     if (imageURL) URL.revokeObjectURL(imageURL);
     location.replace(receipt?.back || location.href);
   }, { once: true });
-  Modal.getOrCreateInstance(dialog).show();
+  Modal.getOrCreateInstance(dialog).show(opts?.prevFocus, { fromRect: opts?.fromRect || null });
   if (!receipt) return;
 
   try {
@@ -235,6 +235,12 @@ async function showReceipt(dialog, receipt) {
     imageURL = URL.createObjectURL(png);
     preview.src = imageURL;
     preview.alt = `账户续期成功，账户备注 ${remark}，新到期日期 ${receipt.date}${receipt.amount ? `，续期金额 ${receipt.amount} 元` : ''}`;
+    if (typeof preview.decode === 'function') await preview.decode().catch(() => {});
+    if (!dialog.classList.contains('show')) return;
+
+    const content = dialog.querySelector('.modal-content');
+    const prevRect = content?.getBoundingClientRect();
+
     preview.hidden = false;
     hint.hidden = false;
     status.hidden = receipt.message === '续期已保存';
@@ -242,17 +248,32 @@ async function showReceipt(dialog, receipt) {
     const data = { files: [new File([png], '账户续期凭证.png', { type: png.type })] };
     if (!navigator.share || !navigator.canShare?.(data)) {
       hint.textContent = '当前浏览器环境不支持分享图片。';
-      return;
+    } else {
+      share.hidden = false;
+      hint.textContent = '可从系统分享菜单选择微信。';
+      share.addEventListener('click', async () => {
+        try {
+          await navigator.share(data);
+        } catch (error) {
+          if (error.name !== 'AbortError') hint.textContent = '分享失败，请重试。';
+        }
+      });
     }
-    share.hidden = false;
-    hint.textContent = '可从系统分享菜单选择微信。';
-    share.addEventListener('click', async () => {
-      try {
-        await navigator.share(data);
-      } catch (error) {
-        if (error.name !== 'AbortError') hint.textContent = '分享失败，请重试。';
+
+    if (content && prevRect && !window.AirOpsMotion?.prefersReducedMotion() && typeof content.animate === 'function') {
+      const nextRect = content.getBoundingClientRect();
+      if (prevRect.height > 0 && nextRect.height > 0 && Math.abs(prevRect.height - nextRect.height) > 2) {
+        const dy = (prevRect.top + prevRect.height / 2) - (nextRect.top + nextRect.height / 2);
+        const sy = prevRect.height / nextRect.height;
+        content.animate(
+          [
+            { transform: `translate3d(0px, ${dy.toFixed(1)}px, 0) scaleY(${sy.toFixed(4)})` },
+            { transform: 'translate3d(0px, 0px, 0) scaleY(1)' }
+          ],
+          { duration: 220, easing: window.AirOpsMotion?.EASE || 'cubic-bezier(0.32, 0.72, 0, 1)' }
+        );
       }
-    });
+    }
   } catch (_) {
     status.hidden = false;
     status.textContent = `${receipt.message}。凭证图片生成失败。`;
@@ -294,6 +315,13 @@ document.addEventListener('submit', async event => {
   }
   if (!form.isConnected) return;
   const formModal = form.closest('.modal');
-  if (formModal) Modal.getInstance(formModal)?.hide();
-  await showReceipt(dialog, receipt);
+  let handoff = { fromRect: button?.getBoundingClientRect() || null, prevFocus: button || null };
+  if (formModal) {
+    const inst = Modal.getInstance(formModal);
+    const fromRect = formModal.querySelector('.modal-content')?.getBoundingClientRect() || null;
+    const prevFocus = inst?._prevFocus || null;
+    inst?.hide({ immediate: true, keepBackdrop: true });
+    handoff = { fromRect, prevFocus };
+  }
+  await showReceipt(dialog, receipt, handoff);
 });

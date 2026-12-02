@@ -410,6 +410,7 @@
 
 /* 快捷时长与快捷续期分段条 */
 .acct-quick-bar {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.25rem;
@@ -441,6 +442,17 @@
     border-color: var(--coss-border);
     box-shadow: var(--coss-shadow-xs);
     font-weight: 600;
+}
+.acct-quick-bar.has-seg-pill .acct-quick-btn.is-active {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+.acct-quick-bar > .coss-seg-pill {
+    background-color: var(--coss-card);
+    border: 1px solid var(--coss-border);
+    border-radius: var(--coss-radius-sm);
+    box-shadow: var(--coss-shadow-xs);
 }
 
 /* 右侧合并运维卡 */
@@ -861,6 +873,7 @@
 .dash-drill-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.625rem; }
 .dash-back-btn { flex-shrink: 0; }
 .dash-drill-switcher {
+    position: relative;
     display: inline-flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -894,6 +907,15 @@
 .dash-seg-btn.active {
     background: var(--coss-card);
     color: var(--coss-foreground);
+    box-shadow: var(--coss-shadow-xs);
+}
+.dash-drill-switcher.has-seg-pill .dash-seg-btn.active {
+    background: transparent;
+    box-shadow: none;
+}
+.dash-drill-switcher > .coss-seg-pill {
+    background: var(--coss-card);
+    border-radius: calc(var(--coss-radius-md) - 2px);
     box-shadow: var(--coss-shadow-xs);
 }
 .dash-drill-meta {

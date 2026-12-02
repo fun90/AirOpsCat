@@ -187,8 +187,9 @@ func (s *Server) accountOnlineRows(ctx context.Context, snap guard.Snapshot, acc
 
 // onlineSummary 是概览用的实时汇总。
 type onlineSummary struct {
-	Accounts, Servers int
-	Connections       int64
+	Accounts    int   `json:"accounts"`
+	Servers     int   `json:"servers"`
+	Connections int64 `json:"connections"`
 }
 
 func (s *Server) onlineSummaryFor(snap guard.Snapshot, m store.Multiplier) onlineSummary {

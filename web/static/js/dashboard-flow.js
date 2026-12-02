@@ -320,9 +320,15 @@
     }
 
     // 2) 进入 / 退出服务器国家下钻视图
+    let stageAnim = null;
     function openCountry(code) {
       const detail = topo.details?.[code];
       if (!detail) return;
+      const wasHidden = drillView.hidden;
+      const switchBtns = Array.from(drillSwitcher.querySelectorAll('[data-switch-country]'));
+      const oldBtn = switchBtns.find(b => b.classList.contains('active')) || null;
+      const oldIdx = oldBtn ? switchBtns.indexOf(oldBtn) : -1;
+
       currentCountry = code;
       drillHover = null;
       drillLockClient = null;
@@ -331,11 +337,18 @@
       drillView.hidden = false;
 
       drillMeta.textContent = `${detail.placements.length} 部署位 · ${detail.servers.length} 服务器 · ${detail.country.accounts} 账户`;
-      drillSwitcher.querySelectorAll('[data-switch-country]').forEach(btn => {
+      let activeBtn = null;
+      switchBtns.forEach(btn => {
         const active = btn.dataset.switchCountry === code;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active) activeBtn = btn;
       });
+      const newIdx = activeBtn ? switchBtns.indexOf(activeBtn) : -1;
+      const dir = (!wasHidden && oldIdx >= 0 && newIdx >= 0 && oldIdx !== newIdx) ? (newIdx > oldIdx ? 1 : -1) : 0;
+      if (activeBtn) {
+        window.AirOpsMotion?.syncPill(drillSwitcher, activeBtn, { animate: !wasHidden });
+      }
 
       // 桌面端：从上到下三层光流拓扑（顶层来源胶囊 → 中层部署位矩阵 → 底层服务器枢纽）
       const clientsHTML = detail.clientCountries.map(c => `
@@ -419,6 +432,22 @@
       renderMobileDotGraph(detail);
       applyMobileSelect(detail);
       scheduleDrillDraw();
+      if (dir !== 0 && typeof drillStage.animate === 'function') {
+        stageAnim?.cancel();
+        const m = window.AirOpsMotion;
+        const dur = Math.round((m?.pillDuration() || 280) * 0.85);
+        if (m?.prefersReducedMotion() || reducedMotion) {
+          stageAnim = drillStage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease' });
+        } else {
+          stageAnim = drillStage.animate(
+            [
+              { opacity: 0, transform: `translateX(${dir * 16}px)` },
+              { opacity: 1, transform: 'translateX(0px)' }
+            ],
+            { duration: dur, easing: m?.EASE || 'cubic-bezier(0.32, 0.72, 0, 1)' }
+          );
+        }
+      }
     }
 
     // 移动端一屏点状交互拓扑图（顶层来源国家圆点 → 中层部署位圆点 → 底层服务器圆点）

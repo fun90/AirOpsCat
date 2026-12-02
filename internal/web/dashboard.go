@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -716,20 +717,35 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	d := s.pageData(r, "概览", "dashboard")
 	pageURL, _ := d["PageURL"].(string)
 	m := store.StatsMultiplier(ctx, s.DB)
+	online := s.onlineSummaryFor(snap, m)
 	topo, err := s.buildDashTopology(ctx, snap, pageURL, m)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	onlineAt := ""
+	if !latest.IsZero() {
+		onlineAt = latest.In(store.Shanghai).Format("15:04")
+	}
+	// 仅在本地只读验收且进程内尚未收到节点实时上报时回退线上快照；线上快照已含展示倍数缩放。
+	if s.LocalDashboardFile != "" && len(topo.ServerCountries) == 0 && online.Servers == 0 {
+		if fb, ok := loadLocalDashboardSnapshot(s.LocalDashboardFile); ok {
+			topo = fb.Topology
+			online = fb.Online
+			if fb.OnlineAt != "" {
+				onlineAt = fb.OnlineAt
+			}
+		}
+	}
 	for _, n := range []*int{&stats.AccountsActive, &stats.AccountsTotal, &stats.AccountsDisabled, &stats.AccountsExpired} {
 		*n = m.ScaleInt(*n)
 	}
-	d["Stats"], d["Days"], d["Online"] = stats, days, s.onlineSummaryFor(snap, m)
+	d["Stats"], d["Days"], d["Online"] = stats, days, online
 	d["ActiveAlerts"], d["Accounts"], d["Renewals"], d["Todo"] = active, accounts, renewals, todo
 	d["Topology"] = topo
 	d["Money"], d["Month"] = m.Totals(money), int(local.Month())
-	if !latest.IsZero() {
-		d["OnlineAt"] = latest.In(store.Shanghai).Format("15:04")
+	if onlineAt != "" {
+		d["OnlineAt"] = onlineAt
 	}
 	if code := store.ConfigValue(ctx, s.DB, store.IntroCodeKey); code != "" {
 		previewPath := "/intro?code=" + url.QueryEscape(code)
@@ -739,4 +755,27 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		d["IntroPreviewPath"] = previewPath
 	}
 	s.render(w, "dashboard", http.StatusOK, d)
+}
+
+type localDashboardSnapshot struct {
+	Topology dashTopology  `json:"topology"`
+	Online   onlineSummary `json:"online"`
+	OnlineAt string        `json:"onlineAt,omitempty"`
+}
+
+func loadLocalDashboardSnapshot(path string) (localDashboardSnapshot, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return localDashboardSnapshot{}, false
+	}
+	var snap localDashboardSnapshot
+	if err := json.Unmarshal(b, &snap); err != nil || len(snap.Topology.ServerCountries) == 0 {
+		return localDashboardSnapshot{}, false
+	}
+	raw, err := json.Marshal(snap.Topology)
+	if err != nil {
+		return localDashboardSnapshot{}, false
+	}
+	snap.Topology.DataJSON = string(raw)
+	return snap, true
 }

@@ -1,4 +1,4 @@
-import { Modal } from '/static/js/coss-ui.js';
+import { Modal } from '/static/js/coss-ui.js?v=5';
 
 // 带 data-confirm="提示文字" 的表单提交前弹出确认模态框；data-confirm-danger 时确认按钮为红色。
 // 提交按钮上的 data-confirm 优先于表单（共用一个表单的多个按钮各自提示），确认后保留该按钮的 name/value。
@@ -42,5 +42,5 @@ document.addEventListener('submit', event => {
     const danger = 'confirmDanger' in source.dataset;
     dialog.querySelector('[data-confirm-text]').textContent = text;
     dialog.querySelector('[data-confirm-ok]').className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
-    modal.show();
+    modal.show(submitter || form.querySelector('button[type="submit"], button:not([type])') || form);
 }, true);

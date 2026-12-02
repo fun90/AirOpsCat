@@ -6,6 +6,19 @@ window.AirOpsPage.register(function () {
     var active = null;
     var pop = null;
     var dragCleanup = null;
+    var closingNodes = new Set();
+
+    function getMotion() {
+        return window.AirOpsMotion || {
+            EASE: 'cubic-bezier(0.32, 0.72, 0, 1)',
+            prefersReducedMotion: function () { return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); },
+            isDesktopFine: function () { return Boolean(window.matchMedia && window.matchMedia('(min-width: 768px) and (pointer: fine)').matches); },
+            panelDuration: function () {
+                if (this.prefersReducedMotion()) return 150;
+                return this.isDesktopFine() ? 250 : 380;
+            }
+        };
+    }
 
     function pad(n) { return String(n).padStart(2, '0'); }
     function nowLocal() {
@@ -98,29 +111,118 @@ window.AirOpsPage.register(function () {
         node.style.left = Math.round(left) + 'px';
         node.style.transformOrigin = originY + ' ' + originX;
         node.style.visibility = '';
+        var origin = { originY: originY, originX: originX, vw: vw };
+        node._origin = origin;
+        return origin;
     }
 
-    function close() {
+    function animatePopIn(node, origin, staggerNodes) {
+        if (typeof node.animate !== 'function') { return; }
+        var m = getMotion();
+        var dur = m.panelDuration();
+        if (m.prefersReducedMotion()) {
+            node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease', fill: 'none' });
+            return;
+        }
+        var narrow = origin.vw < 420;
+        var tx = narrow ? 0 : (origin.originX === 'right' ? 6 : origin.originX === 'left' ? -6 : 0);
+        var ty = narrow ? (origin.originY === 'bottom' ? 8 : -8) : (origin.originY === 'bottom' ? 6 : -6);
+        var startScale = narrow ? 0.92 : 0.88;
+        node.animate(
+            [
+                { transform: 'translate(' + tx + 'px, ' + ty + 'px) scale(' + startScale + ')', opacity: 0, offset: 0 },
+                { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 0.35 },
+                { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 1 }
+            ],
+            { duration: dur, easing: m.EASE, fill: 'none' }
+        );
+        if (staggerNodes && staggerNodes.length) {
+            var baseDelay = Math.round(dur * 0.45);
+            staggerNodes.forEach(function (child, i) {
+                if (!child || typeof child.animate !== 'function') { return; }
+                child.animate(
+                    [
+                        { opacity: 0, transform: 'translateY(-3px)' },
+                        { opacity: 1, transform: 'translateY(0px)' }
+                    ],
+                    { duration: 150, delay: baseDelay + i * 25, easing: 'ease-out', fill: 'backwards' }
+                );
+            });
+        }
+    }
+
+    function focusFirstControl(node, selectorList) {
+        for (var i = 0; i < selectorList.length; i++) {
+            var target = node.querySelector(selectorList[i]);
+            if (target && typeof target.focus === 'function') {
+                target.focus({ preventScroll: true });
+                return;
+            }
+        }
+    }
+
+    function close(immediate, restoreFocus) {
         if (dragCleanup) {
             dragCleanup();
             dragCleanup = null;
         }
+        var prevTrigger = active ? active.trigger : null;
+        var shouldFocus = Boolean(restoreFocus || (pop && pop.contains(document.activeElement)));
         if (active) {
             active.trigger.setAttribute('aria-expanded', 'false');
             active = null;
         }
+        if (immediate) {
+            if (pop) { pop.remove(); pop = null; }
+            closingNodes.forEach(function (n) { n.remove(); });
+            closingNodes.clear();
+            return;
+        }
         if (pop) {
-            pop.remove();
+            var node = pop;
             pop = null;
+            node.classList.remove('coss-tr-pop');
+            node.classList.add('is-closing');
+            if (typeof node.animate !== 'function') {
+                node.remove();
+            } else {
+                closingNodes.add(node);
+                var m = getMotion();
+                var origin = node._origin || { originY: 'top', originX: 'left', vw: window.innerWidth };
+                var anim;
+                if (m.prefersReducedMotion()) {
+                    anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease', fill: 'forwards' });
+                } else {
+                    var narrow = origin.vw < 420;
+                    var tx = narrow ? 0 : (origin.originX === 'right' ? 6 : origin.originX === 'left' ? -6 : 0);
+                    var ty = narrow ? (origin.originY === 'bottom' ? 8 : -8) : (origin.originY === 'bottom' ? 6 : -6);
+                    var endScale = narrow ? 0.92 : 0.88;
+                    anim = node.animate(
+                        [
+                            { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+                            { transform: 'translate(' + tx + 'px, ' + ty + 'px) scale(' + endScale + ')', opacity: 0 }
+                        ],
+                        { duration: Math.round(m.panelDuration() * 0.78), easing: m.EASE, fill: 'forwards' }
+                    );
+                }
+                anim.onfinish = function () {
+                    closingNodes.delete(node);
+                    node.remove();
+                };
+            }
+        }
+        if (shouldFocus && prevTrigger && prevTrigger.isConnected) {
+            prevTrigger.focus({ preventScroll: true });
         }
     }
 
-    function openPop(ctx, label, extraCls) {
-        if (active === ctx) { close(); return false; }
-        close();
+    function openPop(ctx, label, variant) {
+        if (active === ctx) { close(false, true); return false; }
+        close(false, false);
         active = ctx;
         ctx.trigger.setAttribute('aria-expanded', 'true');
-        pop = el('div', extraCls ? ('coss-dt-pop ' + extraCls) : 'coss-dt-pop');
+        pop = el('div', variant === 'tr' ? 'coss-dt-pop coss-tr-pop' : 'coss-dt-pop');
+        if (variant === 'tr') { pop.setAttribute('data-picker-variant', 'tr'); }
         pop.setAttribute('role', 'dialog');
         pop.setAttribute('aria-label', label);
         pop.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -216,27 +318,34 @@ window.AirOpsPage.register(function () {
             ctx.sync();
             ctx.input.dispatchEvent(new Event('input', { bubbles: true }));
             ctx.input.dispatchEvent(new Event('change', { bubbles: true }));
-            close();
+            close(false, true);
         }
+        var opening = true;
         function render() {
             pop.innerHTML = '';
             var selK = dateKey(draft);
-            pop.appendChild(buildMonthGrid({
+            var cal = buildMonthGrid({
                 y: viewY, m: viewM, now: now,
                 onPrev: function () { stepMonth(-1); },
                 onNext: function () { stepMonth(1); },
                 onYM: function (ny, nm) { viewY = ny; viewM = nm; render(); },
                 dayClass: function (st, k) { return k === selK ? 'coss-dt-day-active' : ''; },
                 onPick: function (st) { draft = st; viewY = st.y; viewM = st.m; render(); }
-            }));
-            pop.appendChild(makeFoot(
+            });
+            var foot = makeFoot(
                 ctx.input.required ? null : function () { draft = null; render(); },
                 [
                     btn('btn btn-sm btn-outline-secondary', '今天', function () { draft = { y: now.y, m: now.m, d: now.d }; viewY = now.y; viewM = now.m; render(); }),
                     btn('btn btn-sm btn-primary', '确定', function () { commit(draft); })
                 ]
-            ));
-            placePop(pop, ctx.trigger);
+            );
+            pop.append(cal, foot);
+            var origin = placePop(pop, ctx.trigger);
+            if (opening) {
+                opening = false;
+                animatePopIn(pop, origin, [cal.querySelector('.coss-dt-days'), foot]);
+                focusFirstControl(pop, ['.coss-dt-day-active', '.coss-dt-day-today', '.coss-dt-day:not(.coss-dt-day-out)', 'button']);
+            }
         }
         render();
     }
@@ -264,8 +373,9 @@ window.AirOpsPage.register(function () {
             ctx.startInput.dispatchEvent(new Event('input', { bubbles: true }));
             ctx.endInput.dispatchEvent(new Event('input', { bubbles: true }));
             ctx.endInput.dispatchEvent(new Event('change', { bubbles: true }));
-            close();
+            close(false, true);
         }
+        var opening = true;
         function render() {
             pop.innerHTML = '';
             var dual = window.innerWidth >= 600;
@@ -337,8 +447,14 @@ window.AirOpsPage.register(function () {
                 });
             }
             endBtns.push(btn('btn btn-sm btn-primary', '确定', function () { commit(start, end); }));
-            pop.appendChild(makeFoot(function () { start = null; end = null; picking = false; hover = null; render(); }, endBtns));
-            placePop(pop, ctx.trigger);
+            var foot = makeFoot(function () { start = null; end = null; picking = false; hover = null; render(); }, endBtns);
+            pop.appendChild(foot);
+            var origin = placePop(pop, ctx.trigger);
+            if (opening) {
+                opening = false;
+                animatePopIn(pop, origin, [months, foot]);
+                focusFirstControl(pop, ['.coss-dt-day-range-start', '.coss-dt-day-today', '.coss-dt-day:not(.coss-dt-day-out)', 'button']);
+            }
         }
         render();
     }
@@ -438,7 +554,7 @@ window.AirOpsPage.register(function () {
     }
 
     function openTimeRange(ctx) {
-        if (!openPop(ctx, '选择便宜时段', 'coss-tr-pop')) { return; }
+        if (!openPop(ctx, '选择便宜时段', 'tr')) { return; }
         var sVal = parseTime(VALUE_DESC.get.call(ctx.startInput));
         var eVal = parseTime(VALUE_DESC.get.call(ctx.endInput));
         var hasValue = !!(sVal || eVal);
@@ -541,7 +657,7 @@ window.AirOpsPage.register(function () {
             ctx.startInput.dispatchEvent(new Event('input', { bubbles: true }));
             ctx.endInput.dispatchEvent(new Event('input', { bubbles: true }));
             ctx.endInput.dispatchEvent(new Event('change', { bubbles: true }));
-            close();
+            close(false, true);
         }
 
         function refresh() {
@@ -576,10 +692,13 @@ window.AirOpsPage.register(function () {
             });
         }
 
-        panel.append(summary, timeline, presets, makeFoot(function () { hasValue = false; refresh(); }, [btn('btn btn-sm btn-primary', '确定', commit)]));
+        var foot = makeFoot(function () { hasValue = false; refresh(); }, [btn('btn btn-sm btn-primary', '确定', commit)]);
+        panel.append(summary, timeline, presets, foot);
         pop.appendChild(panel);
         refresh();
-        placePop(pop, ctx.trigger, true);
+        var origin = placePop(pop, ctx.trigger, true);
+        animatePopIn(pop, origin, [timeline, presets, foot]);
+        thumbStart.focus({ preventScroll: true });
     }
 
     function enhanceTimeRange(root) {
@@ -612,10 +731,10 @@ window.AirOpsPage.register(function () {
     document.querySelectorAll('input[type="date"]').forEach(enhanceSingle);
 
     function onDocClick(e) {
-        if (pop && active && !pop.contains(e.target) && !active.trigger.contains(e.target)) { close(); }
+        if (pop && active && !pop.contains(e.target) && !active.trigger.contains(e.target)) { close(false, false); }
     }
     function onKey(e) {
-        if (e.key === 'Escape' && active) { var t = active.trigger; close(); t.focus(); }
+        if (e.key === 'Escape' && active) { close(false, true); }
     }
     function onReposition() {
         if (pop && active) { placePop(pop, active.trigger, active.alignEnd); }
@@ -630,7 +749,7 @@ window.AirOpsPage.register(function () {
     }
 
     return function () {
-        close();
+        close(true, false);
         document.removeEventListener('click', onDocClick);
         document.removeEventListener('keydown', onKey);
         window.removeEventListener('resize', onReposition);

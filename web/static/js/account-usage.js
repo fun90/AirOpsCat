@@ -1,11 +1,14 @@
-import { Popover } from '/static/js/coss-ui.js';
+import { Popover } from '/static/js/coss-ui.js?v=5';
 
 let active = null;
-const close = () => {
+const close = (immediate = false, restoreFocus = false) => {
     if (!active) return;
-    active.popover.dispose();
-    active.button.setAttribute('aria-expanded', 'false');
+    const { button, popover } = active;
     active = null;
+    if (immediate) popover.dispose();
+    else popover.hide();
+    button.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && button.isConnected) button.focus({ preventScroll: true });
 };
 window.AirOpsPage.register(() => {
 for (const button of document.querySelectorAll('[data-account-usage]')) {
@@ -36,9 +39,9 @@ for (const button of document.querySelectorAll('[data-account-usage]')) {
         }
     });
 }
-return close;
+return () => close(true);
 });
 document.addEventListener('click', event => {
     if (!event.target.closest('[data-account-usage], .popover')) close();
 });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') close(false, true); });

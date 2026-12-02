@@ -1,4 +1,4 @@
-import { Alert, Collapse, Dropdown, Modal, Popover, Tab, Tooltip } from '/static/js/coss-ui.js';
+import { Alert, Collapse, Dropdown, Modal, Popover, Tab, Tooltip } from '/static/js/coss-ui.js?v=5';
 
 const progress = document.getElementById('nav-progress');
 const positions = new Map();
@@ -80,6 +80,7 @@ async function navigate(url, restoreEntry, link) {
     }
     const page = document.querySelector('.page-wrapper');
     const header = document.querySelector('.page > header');
+    const pillSnap = window.AirOpsMotion?.capturePills(page, location.pathname);
     window.AirOpsPage.unmount();
     dispose(page);
     dispose(header);
@@ -98,6 +99,8 @@ async function navigate(url, restoreEntry, link) {
     committed = true;
     route = nextURL.pathname + nextURL.search;
     window.AirOpsPage.mount();
+    window.AirOpsMotion?.initPillGroups(nextPage, { animate: false });
+    window.AirOpsMotion?.handoffPills(pillSnap, nextPage, nextURL.pathname);
     const heading = nextPage.querySelector('.page-title');
     if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({ preventScroll: true }); }
     scrollToPage(nextURL, restoreEntry === undefined ? null : positions.get(entry));
