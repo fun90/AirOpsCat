@@ -7,6 +7,32 @@
     } catch (e) {}
   }
 
+  // 首屏精工套餐档位切换面板
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-plan-tab]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[data-plan-panel]'));
+  function activateTab(key, moveFocus) {
+    tabs.forEach(function (tab) {
+      var active = tab.getAttribute('data-plan-tab') === key;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active ? 0 : -1;
+      if (active && moveFocus) tab.focus();
+    });
+    panels.forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-plan-panel') !== key;
+    });
+  }
+  tabs.forEach(function (tab, idx) {
+    tab.addEventListener('click', function () {
+      activateTab(tab.getAttribute('data-plan-tab'), false);
+    });
+    tab.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      var nextIdx = e.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+      activateTab(tabs[nextIdx].getAttribute('data-plan-tab'), true);
+    });
+  });
+
   var toastEl = document.getElementById('intro-toast');
   var toastTimer = null;
   function showToast(msg) {
@@ -69,7 +95,7 @@
 
   var modal = document.getElementById('intro-poster-modal');
   var statusEl = modal ? modal.querySelector('[data-poster-status]') : null;
-  var imgEl = modal ? modal.querySelector('[data-poster-image]') : null;
+  var stageEl = modal ? modal.querySelector('[data-poster-image]') : null;
   var hintEl = modal ? modal.querySelector('[data-poster-hint]') : null;
   var shareEl = modal ? modal.querySelector('[data-poster-share]') : null;
 
@@ -112,11 +138,18 @@
     }
   }
 
+  function clearPosterStage() {
+    if (!stageEl) return;
+    stageEl.textContent = '';
+    stageEl.hidden = true;
+  }
+
   function closePosterModal() {
     if (!modal) return;
     modal.hidden = true;
     posterGeneration++;
     revokeURL();
+    clearPosterStage();
     shareData = null;
   }
 
@@ -125,12 +158,12 @@
     var generation = ++posterGeneration;
     modal.hidden = false;
     revokeURL();
+    clearPosterStage();
     shareData = null;
     if (statusEl) {
       statusEl.hidden = false;
       statusEl.textContent = '正在生成宣传海报…';
     }
-    if (imgEl) imgEl.hidden = true;
     if (hintEl) hintEl.hidden = true;
     if (shareEl) shareEl.hidden = true;
 
@@ -140,9 +173,14 @@
         return;
       }
       currentObjectURL = result.blob ? result.url : '';
-      if (imgEl) {
-        imgEl.src = result.url;
-        imgEl.hidden = false;
+      if (stageEl) {
+        var img = document.createElement('img');
+        img.className = 'intro-poster-img';
+        img.alt = (introData.brand || 'AirOpsCat') + ' 产品截图';
+        img.src = result.url;
+        stageEl.textContent = '';
+        stageEl.appendChild(img);
+        stageEl.hidden = false;
       }
       if (statusEl) statusEl.hidden = true;
       if (shareEl && result.blob && navigator.share && navigator.canShare) {
@@ -166,7 +204,7 @@
     }).catch(function () {
       if (generation === posterGeneration && statusEl) {
         statusEl.hidden = false;
-        statusEl.textContent = '宣传图生成失败，请重试';
+        statusEl.textContent = '截图生成失败，请重试';
       }
     });
   }
@@ -190,9 +228,55 @@
     }
     if (stroke) {
       ctx.strokeStyle = stroke;
-      ctx.lineWidth = lineWidth || 1.5;
+      ctx.lineWidth = lineWidth || 1;
       ctx.stroke();
     }
+  }
+
+  function createGrainPattern(ctx) {
+    var tile = document.createElement('canvas');
+    tile.width = 160;
+    tile.height = 160;
+    var tctx = tile.getContext('2d');
+    var img = tctx.createImageData(160, 160);
+    var d = img.data;
+    var seed = 4242;
+    for (var i = 0; i < d.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      var v = (seed % 255) / 255;
+      if (v > 0.65) {
+        d[i] = 237;
+        d[i + 1] = 233;
+        d[i + 2] = 225;
+        d[i + 3] = Math.round((v - 0.65) * 32);
+      } else {
+        d[i + 3] = 0;
+      }
+    }
+    tctx.putImageData(img, 0, 0);
+    return ctx.createPattern(tile, 'repeat');
+  }
+
+  function fillMachinedPanel(ctx, grainPattern, palette, x, y, w, h, r) {
+    var grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, palette.panelTop);
+    grad.addColorStop(1, palette.panelBottom);
+    fillRoundRect(ctx, x, y, w, h, r, grad, palette.panelBorder, 1);
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.clip();
+    if (grainPattern) {
+      ctx.fillStyle = grainPattern;
+      ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = palette.edgeLight;
+    ctx.fillRect(x, y, w, 1.5);
+    ctx.restore();
+  }
+
+  function drawRule(ctx, x, y, w, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, 1);
   }
 
   function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
@@ -216,327 +300,367 @@
     return curY;
   }
 
-  function loadLogoImage() {
+  function loadImage(src, useCrossOrigin) {
+    if (!src) return Promise.resolve(null);
     return new Promise(function (resolve) {
       var img = new Image();
-      img.onload = function () { resolve(img); };
-      img.onerror = function () { resolve(null); };
-      img.src = '/static/img/logo-light.png';
-    });
-  }
-
-  function loadContactQRImage(url) {
-    if (!url) return Promise.resolve(null);
-    return new Promise(function (resolve) {
-      var img = new Image();
-      if (url.charAt(0) !== '/') {
+      if (useCrossOrigin && src.charAt(0) !== '/') {
         img.crossOrigin = 'anonymous';
       }
       img.onload = function () { resolve(img); };
       img.onerror = function () { resolve(null); };
-      img.src = url;
+      img.src = src;
     });
   }
 
   function renderPoster() {
     return Promise.all([
-      loadLogoImage(),
-      loadContactQRImage(introData.contactQrUrl || '')
+      loadImage('/static/img/logo-light.png', false),
+      loadImage(introData.contactQrUrl || '', true)
     ]).then(function (loaded) {
       var logo = loaded[0];
       var contactQR = loaded[1];
       var contactNumber = String(introData.contactNumber || '').trim();
       var regions = Array.isArray(introData.regions) ? introData.regions : [];
       var shownRegions = regions.slice(0, 10);
-      var cols = 2;
-      var regionRows = Math.max(1, Math.ceil(shownRegions.length / cols));
-      var regionCardH = 96;
-      var regionRowGap = 20;
-      var regionGridH = shownRegions.length > 0
-        ? regionRows * regionCardH + (regionRows - 1) * regionRowGap
-        : 100;
+      var regionRows = shownRegions.length > 0 ? Math.ceil(shownRegions.length / 2) : 1;
+      var regionRowH = 64;
+      var regionListH = shownRegions.length > 0 ? regionRows * regionRowH : 74;
 
-      var ctaH = 152;
+      var ctaH = 196;
       if (contactQR) {
-        ctaH = 224;
+        ctaH = 264;
       } else if (contactNumber) {
-        ctaH = 172;
+        ctaH = 216;
       }
 
       var W = 1080;
-      var pad = 76;
+      var pad = 72;
       var innerW = W - pad * 2;
-      // 动态计算总高度，给每个模块预留充足上下呼吸感
-      var H = 1910 + regionGridH + (ctaH - 152);
+      var H = 1480 + regionListH + ctaH;
+
+      var palette = {
+        paper: '#040810',
+        horizon: '#101b29',
+        bed: '#02050c',
+        ink: '#ede9e1',
+        ink2: '#bdc5cf',
+        muted: '#9ca5b1',
+        rule: '#202730',
+        accent: '#edb980',
+        accentFade: 'rgba(237, 185, 128, 0)',
+        accentSoft: 'rgba(237, 185, 128, 0.14)',
+        accentBorder: 'rgba(237, 185, 128, 0.36)',
+        well: '#ede9e1',
+        panelTop: '#080e18',
+        panelBottom: '#0f151f',
+        panelBorder: null,
+        edgeLight: 'rgba(237, 233, 225, 0.14)'
+      };
 
       var canvas = document.createElement('canvas');
       canvas.width = W;
       canvas.height = H;
       var ctx = canvas.getContext('2d');
-      var fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      var displayFont = '"Instrument Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+      var bodyFont = '"Figtree", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+      var grainPattern = createGrainPattern(ctx);
 
-      var bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, '#070b14');
-      bg.addColorStop(0.5, '#0b1324');
-      bg.addColorStop(1, '#060911');
-      ctx.fillStyle = bg;
+      // 深蓝黑夜底
+      ctx.fillStyle = palette.paper;
       ctx.fillRect(0, 0, W, H);
 
-      var g1 = ctx.createRadialGradient(180, 140, 20, 180, 140, 520);
-      g1.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
-      g1.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = g1;
-      ctx.fillRect(0, 0, W, 760);
+      // 首屏夜色地平线微渐变（同色相蓝黑）
+      var sky = ctx.createLinearGradient(0, 0, 0, 440);
+      sky.addColorStop(0, palette.paper);
+      sky.addColorStop(0.75, palette.horizon);
+      sky.addColorStop(1, palette.paper);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, 440);
 
-      var g2 = ctx.createRadialGradient(900, 320, 20, 900, 320, 480);
-      g2.addColorStop(0, 'rgba(245, 158, 11, 0.15)');
-      g2.addColorStop(1, 'rgba(245, 158, 11, 0)');
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 0, W, 860);
+      var y = 68;
 
-      var y = 76;
-
-      if (logo) {
-        var logoH = 50;
-        var logoW = logo.naturalWidth ? (logo.naturalWidth / logo.naturalHeight) * logoH : 50;
+      // 1. 顶栏（裁切云猫反白标志 + AirOpsCat）
+      if (logo && logo.naturalWidth && logo.naturalHeight) {
+        var cropY = Math.round(logo.naturalHeight * 0.13);
+        var cropH = Math.round(logo.naturalHeight * 0.5);
+        var markH = 30;
+        var markW = Math.round((logo.naturalWidth / cropH) * markH);
         var off = document.createElement('canvas');
-        off.width = Math.ceil(logoW * 2);
-        off.height = Math.ceil(logoH * 2);
+        off.width = markW * 2;
+        off.height = markH * 2;
         var offCtx = off.getContext('2d');
-        offCtx.drawImage(logo, 0, 0, off.width, off.height);
+        offCtx.drawImage(logo, 0, cropY, logo.naturalWidth, cropH, 0, 0, off.width, off.height);
         offCtx.globalCompositeOperation = 'source-in';
-        offCtx.fillStyle = '#f8fafc';
+        offCtx.fillStyle = palette.ink;
         offCtx.fillRect(0, 0, off.width, off.height);
-        ctx.drawImage(off, pad, y, logoW, logoH);
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = '700 32px ' + fontFamily;
-        ctx.fillText(introData.brand || 'AirOpsCat', pad + logoW + 16, y + 36);
+        ctx.drawImage(off, pad, y, markW, markH);
+        ctx.fillStyle = palette.ink;
+        ctx.font = '500 28px ' + displayFont;
+        ctx.fillText(introData.brand || 'AirOpsCat', pad + markW + 12, y + 25);
       } else {
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = '800 34px ' + fontFamily;
-        ctx.fillText(introData.brand || 'AirOpsCat', pad, y + 36);
+        ctx.fillStyle = palette.ink;
+        ctx.font = '500 30px ' + displayFont;
+        ctx.fillText(introData.brand || 'AirOpsCat', pad, y + 25);
       }
 
-      fillRoundRect(ctx, W - pad - 248, y + 4, 248, 42, 21, 'rgba(56, 189, 248, 0.14)', 'rgba(56, 189, 248, 0.42)');
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = '600 20px ' + fontFamily;
-      ctx.fillText('全球高速专线 · 智能巡检', W - pad - 228, y + 32);
+      ctx.fillStyle = palette.muted;
+      ctx.font = '500 20px ' + bodyFont;
+      var topTag = '全球高速专线';
+      ctx.fillText(topTag, W - pad - ctx.measureText(topTag).width, y + 24);
 
-      y += 126;
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 58px ' + fontFamily;
-      ctx.fillText('毫秒级全球直连', pad, y);
+      y += 62;
+      drawRule(ctx, pad, y, innerW, palette.rule);
+
+      // 2. 静谧大标题与说明
       y += 76;
-      var titleGrad = ctx.createLinearGradient(pad, y - 50, pad + 720, y);
-      titleGrad.addColorStop(0, '#38bdf8');
-      titleGrad.addColorStop(0.55, '#a5b4fc');
-      titleGrad.addColorStop(1, '#fbbf24');
-      ctx.fillStyle = titleGrad;
-      ctx.fillText('晚高峰 4K/8K 丝滑秒开', pad, y);
+      ctx.fillStyle = palette.ink;
+      ctx.font = '400 64px ' + displayFont;
+      ctx.fillText('全球高速专线，', pad, y);
+      y += 80;
+      ctx.fillText('晚高峰 4K 秒开', pad, y);
 
-      y += 56;
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '500 25px ' + fontFamily;
-      y = drawWrappedText(ctx, '多线 BGP + 新一代高速协议，4K 流媒体与 AI 工具全天候满速畅行。', pad, y, innerW, 40);
+      y += 50;
+      ctx.fillStyle = palette.muted;
+      ctx.font = '400 24px ' + bodyFont;
+      y = drawWrappedText(ctx, '每月 500 GB 高速流量，多端同时在线，流媒体与 AI 全解锁，30 秒一键导入。', pad, y, innerW, 38);
 
-      y += 32;
-      var pills = ['500 GB / 月大流量', '多端同时在线', '全平台一键订阅', '智能自愈不断流'];
-      var pillGap = 24;
-      var pillW = (innerW - pillGap) / 2;
-      for (var p = 0; p < pills.length; p++) {
-        var px = pad + (p % 2) * (pillW + pillGap);
-        var py = y + Math.floor(p / 2) * 82;
-        fillRoundRect(ctx, px, py, pillW, 64, 16, 'rgba(18, 28, 51, 0.88)', 'rgba(148, 163, 184, 0.22)');
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '700 22px ' + fontFamily;
-        ctx.fillText('✦', px + 24, py + 40);
-        ctx.fillStyle = '#f1f5f9';
-        ctx.font = '600 24px ' + fontFamily;
-        ctx.fillText(pills[p], px + 58, py + 40);
+      // 低调夜窗地平线微光条
+      y += 18;
+      var hGrad = ctx.createLinearGradient(pad, y, pad + 220, y);
+      hGrad.addColorStop(0, palette.accent);
+      hGrad.addColorStop(1, palette.accentFade);
+      ctx.fillStyle = hGrad;
+      ctx.fillRect(pad, y, 220, 2);
+
+      y += 42;
+
+      // 3. 精工包年主推面板
+      var featH = 316;
+      fillMachinedPanel(ctx, grainPattern, palette, pad, y, innerW, featH, 20);
+
+      var leftColW = 350;
+      ctx.fillStyle = palette.rule;
+      ctx.fillRect(pad + leftColW, y + 36, 1, featH - 72);
+
+      ctx.fillStyle = palette.ink;
+      ctx.font = '400 26px ' + displayFont;
+      ctx.fillText('包年套餐', pad + 36, y + 66);
+
+      fillRoundRect(ctx, pad + 36, y + 86, 178, 34, 17, palette.accentSoft, palette.accentBorder, 1);
+      ctx.fillStyle = palette.accent;
+      ctx.font = '500 17px ' + bodyFont;
+      ctx.fillText('主推，立省 ¥141', pad + 54, y + 109);
+
+      ctx.fillStyle = palette.accent;
+      ctx.font = '400 76px ' + displayFont;
+      ctx.fillText('¥399', pad + 36, y + 206);
+      var annW = ctx.measureText('¥399').width;
+      ctx.fillStyle = palette.muted;
+      ctx.font = '400 22px ' + bodyFont;
+      ctx.fillText('/ 年', pad + 46 + annW, y + 202);
+
+      ctx.fillStyle = palette.ink2;
+      ctx.font = '400 20px ' + bodyFont;
+      ctx.fillText('折合 ¥33.25 / 月，每月 500 GB', pad + 36, y + 260);
+
+      var detailX = pad + leftColW + 40;
+      var detailW = innerW - leftColW - 76;
+      var feats = [
+        '每月重置 500 GB 高速流量，全球直连',
+        '流媒体与 AI 全解锁，全平台多端同时在线',
+        '全年免续费省心用，专属优先响应'
+      ];
+      drawRule(ctx, detailX, y + 48, detailW, palette.rule);
+      for (var f = 0; f < feats.length; f++) {
+        var rowY = y + 48 + f * 74;
+        ctx.fillStyle = palette.accent;
+        ctx.font = '500 21px ' + bodyFont;
+        ctx.fillText('✓', detailX, rowY + 46);
+        ctx.fillStyle = palette.ink;
+        ctx.font = '400 22px ' + bodyFont;
+        ctx.fillText(feats[f], detailX + 32, rowY + 46);
+        drawRule(ctx, detailX, rowY + 74, detailW, palette.rule);
       }
 
-      y += 164 + 62;
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = '700 22px ' + fontFamily;
-      ctx.fillText('实时服务地区', pad, y);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '800 34px ' + fontFamily;
-      var regionHeadline = shownRegions.length > 0
-        ? '已覆盖 ' + (introData.regionCount || shownRegions.length) + ' 个热门地区'
-        : '全球多地区专线调度';
-      ctx.fillText(regionHeadline, pad, y + 48);
+      y += featH + 32;
 
-      y += 86;
-      if (shownRegions.length > 0) {
-        var cardGap = 24;
-        var cardW = (innerW - cardGap * (cols - 1)) / cols;
-        for (var i = 0; i < shownRegions.length; i++) {
-          var reg = shownRegions[i];
-          var rx = pad + (i % cols) * (cardW + cardGap);
-          var ry = y + Math.floor(i / cols) * (regionCardH + regionRowGap);
-          fillRoundRect(ctx, rx, ry, cardW, regionCardH, 16, 'rgba(13, 20, 36, 0.94)', 'rgba(148, 163, 184, 0.2)');
+      // 4. 开放式双列细线（包月 / 定制）
+      var secH = 224;
+      drawRule(ctx, pad, y, innerW, palette.rule);
+      drawRule(ctx, pad, y + secH, innerW, palette.rule);
+      ctx.fillStyle = palette.rule;
+      ctx.fillRect(pad + innerW / 2, y, 1, secH);
 
-          ctx.font = '36px ' + fontFamily;
-          ctx.fillText(reg.flag || '🌐', rx + 24, ry + 59);
-
-          ctx.fillStyle = '#f8fafc';
-          ctx.font = '700 27px ' + fontFamily;
-          ctx.fillText(reg.name || '', rx + 78, ry + 48);
-
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = '500 18px ' + fontFamily;
-          ctx.fillText(reg.area || '全球节点', rx + 78, ry + 76);
-
-          var tagText = reg.tag || '高速专线';
-          ctx.font = '600 18px ' + fontFamily;
-          var tagW = Math.ceil(ctx.measureText(tagText).width) + 28;
-          var tagX = rx + cardW - tagW - 20;
-          fillRoundRect(ctx, tagX, ry + 31, tagW, 34, 17, 'rgba(56, 189, 248, 0.14)', 'rgba(56, 189, 248, 0.35)');
-          ctx.fillStyle = '#bae6fd';
-          ctx.fillText(tagText, tagX + 14, ry + 54);
+      var secPlans = [
+        {
+          x: pad,
+          name: '包月套餐',
+          badge: '灵活按月',
+          price: '¥45',
+          unit: '/ 月',
+          line1: '每月 500 GB 高速流量，全球直连',
+          line2: '流媒体与 AI 全解锁，全平台多端同时在线'
+        },
+        {
+          x: pad + innerW / 2 + 40,
+          name: '定制套餐',
+          badge: '独享资源',
+          price: '¥119',
+          unit: '/ 月起',
+          line1: '独享 IP 与晚高峰专属带宽',
+          line2: '地区 / 流量 / 协议按需定制'
         }
-        y += regionGridH + 68;
-      } else {
-        fillRoundRect(ctx, pad, y, innerW, 100, 16, 'rgba(13, 20, 36, 0.94)', 'rgba(148, 163, 184, 0.2)');
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = '600 24px ' + fontFamily;
-        ctx.fillText('全球多地区高速专线持续在线护航', pad + 28, y + 58);
-        y += 168;
+      ];
+
+      for (var sp = 0; sp < secPlans.length; sp++) {
+        var p = secPlans[sp];
+        ctx.fillStyle = palette.ink;
+        ctx.font = '400 25px ' + displayFont;
+        ctx.fillText(p.name, p.x, y + 48);
+
+        ctx.fillStyle = palette.ink;
+        ctx.font = '400 50px ' + displayFont;
+        ctx.fillText(p.price, p.x, y + 114);
+        var pw = ctx.measureText(p.price).width;
+        ctx.fillStyle = palette.muted;
+        ctx.font = '400 20px ' + bodyFont;
+        ctx.fillText(p.unit, p.x + pw + 10, y + 111);
+
+        ctx.fillStyle = palette.ink2;
+        ctx.font = '400 19px ' + bodyFont;
+        ctx.fillText(p.line1, p.x, y + 162);
+        ctx.fillStyle = palette.muted;
+        ctx.fillText(p.line2, p.x, y + 194);
       }
 
-      ctx.fillStyle = '#f59e0b';
-      ctx.font = '700 22px ' + fontFamily;
-      ctx.fillText('超值套餐方案', pad, y);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '800 34px ' + fontFamily;
-      ctx.fillText('全节点不限速 · 每月 500 GB', pad, y + 48);
-      y += 86;
+      y += secH + 54;
 
-      var planGap = 28;
-      var planW = (innerW - planGap) / 2;
-      var planH = 350;
+      // 5. 服务地区双列细线名录
+      ctx.fillStyle = palette.ink;
+      ctx.font = '400 32px ' + displayFont;
+      var regTitle = shownRegions.length > 0
+        ? '当前服务地区（' + (introData.regionCount || shownRegions.length) + '）'
+        : '当前服务地区';
+      ctx.fillText(regTitle, pad, y);
+      ctx.fillStyle = palette.muted;
+      ctx.font = '400 19px ' + bodyFont;
+      var syncStr = '随在线节点实时同步';
+      ctx.fillText(syncStr, W - pad - ctx.measureText(syncStr).width, y);
 
-      // 月付卡片
-      fillRoundRect(ctx, pad, y, planW, planH, 22, 'rgba(18, 28, 51, 0.92)', 'rgba(148, 163, 184, 0.26)');
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '800 30px ' + fontFamily;
-      ctx.fillText('包月套餐', pad + 32, y + 58);
+      y += 26;
+      drawRule(ctx, pad, y, innerW, palette.rule);
 
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = '800 66px ' + fontFamily;
-      var p1Text = '¥45';
-      var p1W = ctx.measureText(p1Text).width;
-      ctx.fillText(p1Text, pad + 32, y + 148);
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '600 24px ' + fontFamily;
-      ctx.fillText('/ 月', pad + 32 + p1W + 12, y + 146);
+      if (shownRegions.length > 0) {
+        var colGap = 48;
+        var colW = (innerW - colGap) / 2;
+        for (var r = 0; r < shownRegions.length; r++) {
+          var reg = shownRegions[r];
+          var col = r % 2;
+          var row = Math.floor(r / 2);
+          var rx = pad + col * (colW + colGap);
+          var ry = y + row * regionRowH;
 
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '500 23px ' + fontFamily;
-      ctx.fillText('✓  每月 500 GB 高速流量', pad + 32, y + 214);
-      ctx.fillText('✓  全地区节点 + 多端在线', pad + 32, y + 258);
-      ctx.fillText('✓  灵活按月续费无绑定', pad + 32, y + 302);
+          ctx.fillStyle = palette.ink;
+          ctx.font = '400 23px ' + displayFont;
+          var cn = String(reg.name || '');
+          ctx.fillText(cn, rx, ry + 42);
+          var cnW = ctx.measureText(cn).width;
 
-      // 年付卡片
-      var p2x = pad + planW + planGap;
-      fillRoundRect(ctx, p2x, y, planW, planH, 22, 'rgba(28, 34, 58, 0.96)', 'rgba(245, 158, 11, 0.72)', 2);
-      fillRoundRect(ctx, p2x + planW - 196, y + 26, 168, 38, 19, 'rgba(245, 158, 11, 0.22)');
-      ctx.fillStyle = '#fcd34d';
-      ctx.font = '700 18px ' + fontFamily;
-      ctx.fillText('主推 · 立省 ¥141', p2x + planW - 180, y + 51);
+          if (reg.enName) {
+            ctx.fillStyle = palette.muted;
+            ctx.font = '400 17px ' + bodyFont;
+            ctx.fillText(reg.enName, rx + cnW + 10, ry + 42);
+          }
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '800 30px ' + fontFamily;
-      ctx.fillText('包年套餐', p2x + 32, y + 58);
+          var tagText = String(reg.tag || '高速专线');
+          var badgeW = reg.multiLine ? 52 : 0;
+          if (reg.multiLine) {
+            fillRoundRect(ctx, rx + colW - badgeW, ry + 20, badgeW, 28, 6, palette.accentSoft, palette.accentBorder, 1);
+            ctx.fillStyle = palette.accent;
+            ctx.font = '500 15px ' + bodyFont;
+            ctx.fillText('多线', rx + colW - badgeW + 11, ry + 39);
+          }
+          ctx.fillStyle = palette.ink2;
+          ctx.font = '400 17px ' + bodyFont;
+          var tw = ctx.measureText(tagText).width;
+          ctx.fillText(tagText, rx + colW - (reg.multiLine ? badgeW + 12 : 0) - tw, ry + 41);
 
-      ctx.fillStyle = '#fbbf24';
-      ctx.font = '800 66px ' + fontFamily;
-      var p2Text = '¥399';
-      var p2W = ctx.measureText(p2Text).width;
-      ctx.fillText(p2Text, p2x + 32, y + 148);
-      ctx.fillStyle = '#fde68a';
-      ctx.font = '600 24px ' + fontFamily;
-      ctx.fillText('/ 年', p2x + 32 + p2W + 12, y + 146);
+          drawRule(ctx, rx, ry + regionRowH, colW, palette.rule);
+        }
+        y += regionListH + 40;
+      } else {
+        ctx.fillStyle = palette.ink2;
+        ctx.font = '400 20px ' + bodyFont;
+        ctx.fillText('全球多地区专线持续调度中，请联系专属顾问获取最新可用地区。', pad, y + 46);
+        drawRule(ctx, pad, y + regionListH, innerW, palette.rule);
+        y += regionListH + 40;
+      }
 
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = '500 23px ' + fontFamily;
-      ctx.fillText('✓  折合 ¥33.25/月 · 500GB/月', p2x + 32, y + 214);
-      ctx.fillText('✓  全地区开放 · 多端同时在线', p2x + 32, y + 258);
-      ctx.fillText('✓  全年省心 · 专属优先响应', p2x + 32, y + 302);
+      // 6. 全平台一键导入细线行
+      ctx.fillStyle = palette.ink;
+      ctx.font = '400 25px ' + displayFont;
+      ctx.fillText('全平台一键导入', pad, y);
+      ctx.fillStyle = palette.muted;
+      ctx.font = '400 19px ' + bodyFont;
+      var platSummary = 'iOS / macOS / Windows / Android / 软路由（30 秒配置）';
+      ctx.fillText(platSummary, W - pad - ctx.measureText(platSummary).width, y);
+      y += 26;
+      drawRule(ctx, pad, y, innerW, palette.rule);
 
-      y += planH + 48;
-      // 定制套餐横幅
-      fillRoundRect(ctx, pad, y, innerW, 148, 20, 'rgba(18, 28, 51, 0.94)', 'rgba(56, 189, 248, 0.42)', 1.5);
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '800 28px ' + fontFamily;
-      ctx.fillText('定制套餐 · 专属资源按需配置', pad + 32, y + 54);
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = '800 32px ' + fontFamily;
-      var customPriceText = '¥119/月起';
-      var customPriceW = ctx.measureText(customPriceText).width;
-      ctx.fillText(customPriceText, pad + innerW - customPriceW - 32, y + 56);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '500 22px ' + fontFamily;
-      ctx.fillText('独享 IP · 独享线路 · 指定地区 / 流量 / 分流规则与协议按需定制', pad + 32, y + 104);
+      y += 42;
 
-      y += 148 + 40;
-      fillRoundRect(ctx, pad, y, innerW, 152, 20, 'rgba(13, 20, 36, 0.94)', 'rgba(56, 189, 248, 0.28)');
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = '700 25px ' + fontFamily;
-      ctx.fillText('全平台一键订阅 · 多端同时在线', pad + 32, y + 56);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '500 22px ' + fontFamily;
-      ctx.fillText('iOS / macOS / Windows / Android / 软路由一键导入', pad + 32, y + 106);
+      // 7. 底部精工联系开通面板
+      fillMachinedPanel(ctx, grainPattern, palette, pad, y, innerW, ctaH, 20);
 
-      y += 152 + 40;
-      fillRoundRect(ctx, pad, y, innerW, ctaH, 22, 'rgba(56, 189, 248, 0.14)', 'rgba(56, 189, 248, 0.45)');
+      var ctaPadX = 36;
       if (contactQR) {
-        var qrBoxSize = 168;
-        var qrBoxX = pad + innerW - qrBoxSize - 28;
-        var qrBoxY = y + (ctaH - qrBoxSize) / 2;
-        fillRoundRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 16, '#ffffff');
-        var qrPad = 12;
-        var maxDraw = qrBoxSize - qrPad * 2;
+        var qrBox = 184;
+        var qrX = pad + innerW - qrBox - ctaPadX;
+        var qrY = y + (ctaH - qrBox) / 2;
+        fillRoundRect(ctx, qrX, qrY, qrBox, qrBox, 8, palette.well);
+        var qrMargin = 12;
+        var maxDraw = qrBox - qrMargin * 2;
         var natW = contactQR.naturalWidth || maxDraw;
         var natH = contactQR.naturalHeight || maxDraw;
-        var scale = Math.min(maxDraw / natW, maxDraw / natH);
-        var drawW = natW * scale;
-        var drawH = natH * scale;
-        ctx.drawImage(contactQR, qrBoxX + (qrBoxSize - drawW) / 2, qrBoxY + (qrBoxSize - drawH) / 2, drawW, drawH);
+        var qrScale = Math.min(maxDraw / natW, maxDraw / natH);
+        var drawW = natW * qrScale;
+        var drawH = natH * qrScale;
+        ctx.drawImage(contactQR, qrX + (qrBox - drawW) / 2, qrY + (qrBox - drawH) / 2, drawW, drawH);
 
-        var textMaxW = qrBoxX - (pad + 32) - 24;
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 31px ' + fontFamily;
-        ctx.fillText(contactNumber ? '扫码或添加联系开通' : '立即扫码联系开通', pad + 32, y + 60);
+        var textMaxW = qrX - (pad + ctaPadX) - 28;
+        ctx.fillStyle = palette.ink;
+        ctx.font = '400 32px ' + displayFont;
+        ctx.fillText('选好套餐，30 秒发订阅即用', pad + ctaPadX, y + 72);
+
         if (contactNumber) {
-          ctx.fillStyle = '#38bdf8';
-          ctx.font = '700 26px ' + fontFamily;
-          var nextY = drawWrappedText(ctx, '联系号码：' + contactNumber, pad + 32, y + 108, textMaxW, 34);
-          ctx.fillStyle = '#bae6fd';
-          ctx.font = '500 21px ' + fontFamily;
-          drawWrappedText(ctx, (introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, Math.max(nextY + 8, y + 154), textMaxW, 30);
+          ctx.fillStyle = palette.accent;
+          ctx.font = '400 26px ' + displayFont;
+          var nextY = drawWrappedText(ctx, '联系号码：' + contactNumber, pad + ctaPadX, y + 126, textMaxW, 34);
+          ctx.fillStyle = palette.ink2;
+          ctx.font = '400 20px ' + bodyFont;
+          drawWrappedText(ctx, '扫码或添加联系号码，立即获取专属订阅链接', pad + ctaPadX, Math.max(nextY + 10, y + 178), textMaxW, 30);
         } else {
-          ctx.fillStyle = '#bae6fd';
-          ctx.font = '500 22px ' + fontFamily;
-          drawWrappedText(ctx, (introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, y + 112, textMaxW, 32);
+          ctx.fillStyle = palette.ink2;
+          ctx.font = '400 22px ' + bodyFont;
+          drawWrappedText(ctx, '扫码联系开通，立即获取专属订阅链接', pad + ctaPadX, y + 130, textMaxW, 34);
         }
-      } else if (contactNumber) {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 31px ' + fontFamily;
-        ctx.fillText('立即联系专属顾问 / 推荐人开通', pad + 32, y + 54);
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '700 26px ' + fontFamily;
-        ctx.fillText('联系号码：' + contactNumber, pad + 32, y + 98);
-        ctx.fillStyle = '#bae6fd';
-        ctx.font = '500 21px ' + fontFamily;
-        ctx.fillText((introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, y + 138);
       } else {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 31px ' + fontFamily;
-        ctx.fillText('立即联系专属顾问 / 推荐人开通', pad + 32, y + 60);
-        ctx.fillStyle = '#bae6fd';
-        ctx.font = '500 22px ' + fontFamily;
-        ctx.fillText((introData.brand || 'AirOpsCat') + ' · 获取专属订阅链接，30 秒全设备畅游', pad + 32, y + 108);
+        ctx.fillStyle = palette.ink;
+        ctx.font = '400 32px ' + displayFont;
+        ctx.fillText('选好套餐，30 秒发订阅即用', pad + ctaPadX, y + 76);
+        if (contactNumber) {
+          ctx.fillStyle = palette.accent;
+          ctx.font = '400 26px ' + displayFont;
+          ctx.fillText('联系号码：' + contactNumber, pad + ctaPadX, y + 128);
+          ctx.fillStyle = palette.ink2;
+          ctx.font = '400 20px ' + bodyFont;
+          ctx.fillText('添加联系号码即可秒发专属订阅链接，30 秒全设备启用', pad + ctaPadX, y + 172);
+        } else {
+          ctx.fillStyle = palette.ink2;
+          ctx.font = '400 22px ' + bodyFont;
+          ctx.fillText('请联系分享本页的专属顾问或推荐人，选定套餐即刻开通', pad + ctaPadX, y + 130);
+        }
       }
 
       return new Promise(function (resolve, reject) {
