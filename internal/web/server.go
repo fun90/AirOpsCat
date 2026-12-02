@@ -46,6 +46,7 @@ type Server struct {
 	MonitorServers      string           // 显式启用 SSH 监控采集的服务器（ID 列表或 all），空表示关闭
 	NotifyDisabled      bool             // 开发/演示库带真实 Bark 配置时关闭外发通知
 	Version             string           // 运行版本（由 main.version 注入），展示在页面底部
+	IntroStaticDir      string           // 产品介绍页静态产物输出目录；为空时仅内存静态缓存
 	DB                  *sql.DB
 	Auth                *auth.Service
 	Field               *crypto.Cipher // 敏感字段加密
@@ -53,6 +54,7 @@ type Server struct {
 	loginRate           *auth.RateLimiter
 	probeLoad           func(string) ([]byte, error) // 测试可注入探测程序；生产使用内嵌产物
 	pages               map[string]*template.Template
+	introStatic         *introStaticCache
 
 	deployQ *deployQueue // 后台部署任务队列
 	// trafficCollect 仅测试注入；生产为空，经 SSH 读取内核统计。
@@ -67,7 +69,7 @@ const (
 )
 
 func New(db *sql.DB, a *auth.Service, field *crypto.Cipher) (*Server, error) {
-	s := &Server{DB: db, Auth: a, Field: field, loginRate: auth.NewRateLimiter(15, time.Minute), pages: map[string]*template.Template{}}
+	s := &Server{DB: db, Auth: a, Field: field, loginRate: auth.NewRateLimiter(15, time.Minute), pages: map[string]*template.Template{}, introStatic: &introStaticCache{}}
 	s.Deployer = deploy.NewDeployer(db, field, func(ctx context.Context, id int64) ([]byte, error) {
 		in, err := store.LoadServerConfigInput(ctx, db, id, store.LoadOptions{})
 		if err != nil {

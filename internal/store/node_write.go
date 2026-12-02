@@ -206,7 +206,11 @@ func SaveNode(ctx context.Context, db *sql.DB, n *Node, tagIDs []int64, edits []
 				return 0, err
 			}
 		}
-		return n.ID, tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return 0, err
+		}
+		BumpIntroVersion()
+		return n.ID, nil
 	}
 
 	if n.Disabled && !old.Disabled {
@@ -292,7 +296,11 @@ func SaveNode(ctx context.Context, db *sql.DB, n *Node, tagIDs []int64, edits []
 			}
 		}
 	}
-	return n.ID, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	BumpIntroVersion()
+	return n.ID, nil
 }
 
 // checkNotOutbound 拒绝删除或禁用仍被节点、路由规则引用为出站的节点：
@@ -310,7 +318,7 @@ func checkNotOutbound(ctx context.Context, q dbtx, id int64, action string) erro
 
 // ToggleNode 启用/禁用节点，本节点及引用它的代理节点置为待部署；仍被引用为出站时拒绝禁用。
 func ToggleNode(ctx context.Context, db *sql.DB, id int64, disabled bool) error {
-	return inTx(ctx, db, func(tx *sql.Tx) error {
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		if disabled {
 			if err := checkNotOutbound(ctx, tx, id, "禁用"); err != nil {
 				return err
@@ -324,6 +332,10 @@ func ToggleNode(ctx context.Context, db *sql.DB, id int64, disabled bool) error 
 		}
 		return markReferencingPending(ctx, tx, id)
 	})
+	if err == nil {
+		BumpIntroVersion()
+	}
+	return err
 }
 
 // DeleteNode 删除节点：未部署过的部署位直接删除，部署过的标记待删除（部署后从服务器移除）。
@@ -354,14 +366,22 @@ func DeleteNode(ctx context.Context, db *sql.DB, id int64) (bool, error) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM node WHERE id = ?`, id); err != nil {
 			return false, err
 		}
-		return true, tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return false, err
+		}
+		BumpIntroVersion()
+		return true, nil
 	}
-	return false, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	BumpIntroVersion()
+	return false, nil
 }
 
 // CancelDeleteNode 把待删除的部署位恢复为待部署，需重新校验端口。
 func CancelDeleteNode(ctx context.Context, db *sql.DB, id int64) error {
-	return inTx(ctx, db, func(tx *sql.Tx) error {
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		n, err := loadNode(ctx, tx, id)
 		if err != nil || n == nil {
 			return sql.ErrNoRows
@@ -391,4 +411,8 @@ func CancelDeleteNode(ctx context.Context, db *sql.DB, id int64) error {
 		}
 		return nil
 	})
+	if err == nil {
+		BumpIntroVersion()
+	}
+	return err
 }

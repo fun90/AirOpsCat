@@ -78,7 +78,13 @@ func BatchNodePlacements(ctx context.Context, db *sql.DB, nodeIDs, serverIDs []i
 			}
 		}
 	}
-	return updated, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	if updated > 0 {
+		BumpIntroVersion()
+	}
+	return updated, nil
 }
 
 // BatchServerOption 是批量部署位可选的未禁用服务器。

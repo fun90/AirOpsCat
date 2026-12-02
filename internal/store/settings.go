@@ -109,7 +109,7 @@ func Settings(ctx context.Context, db *sql.DB) ([]Setting, error) {
 
 // SaveSettings 在同一事务中保存多项；任何一项不合法则全部不生效。只更新已有键；敏感值留空保留，API token 不提供清除操作。
 func SaveSettings(ctx context.Context, db *sql.DB, cipher *crypto.Cipher, kv map[string]string) error {
-	return inTx(ctx, db, func(tx *sql.Tx) error {
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		for k, v := range kv {
 			if err := saveSetting(ctx, tx, cipher, k, v); err != nil {
 				return fmt.Errorf("%w（%s）", err, k)
@@ -117,6 +117,17 @@ func SaveSettings(ctx context.Context, db *sql.DB, cipher *crypto.Cipher, kv map
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for k := range kv {
+		switch strings.ToLower(k) {
+		case IntroCodeKey, IntroContactNumberKey, IntroContactQRCodeKey, "airopscat.subscription.url", "airopscat.domain":
+			BumpIntroVersion()
+			return nil
+		}
+	}
+	return nil
 }
 
 func saveSetting(ctx context.Context, db dbtx, cipher *crypto.Cipher, key, value string) error {

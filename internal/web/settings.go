@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -189,7 +190,22 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	if group == "open" || hasIntroSettingChange(kv) {
+		if err := s.RebuildIntroStatic(r.Context()); err != nil {
+			slog.Warn("重建产品介绍页静态产物失败", "err", err)
+		}
+	}
 	redirectMsg(w, r, back, "msg", "配置已保存")
+}
+
+func hasIntroSettingChange(kv map[string]string) bool {
+	for k := range kv {
+		switch strings.ToLower(k) {
+		case store.IntroCodeKey, store.IntroContactNumberKey, store.IntroContactQRCodeKey, "airopscat.subscription.url", "airopscat.domain":
+			return true
+		}
+	}
+	return false
 }
 func (s *Server) logsPage(w http.ResponseWriter, r *http.Request) {
 	page, _ := pageParams(r)

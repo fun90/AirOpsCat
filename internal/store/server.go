@@ -261,7 +261,13 @@ func SaveServer(ctx context.Context, db *sql.DB, c *crypto.Cipher, s *Server, au
 			return 0, err
 		}
 	}
-	return s.ID, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	if s.Disabled {
+		BumpIntroVersion()
+	}
+	return s.ID, nil
 }
 
 // retargetServerIP 把指向原 IP 的 A 记录（含自动切换的回切目标）改为新 IP，推送 DNS 后生效。
@@ -286,7 +292,7 @@ func retargetServerIP(ctx context.Context, tx dbtx, oldIP, newIP, now string) er
 
 // DeleteServer 删除服务器：存在已部署的部署位时拒绝；其余部署位（待部署/待删除）随服务器一起删除。
 func DeleteServer(ctx context.Context, db *sql.DB, id int64) error {
-	return inTx(ctx, db, func(tx *sql.Tx) error {
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		var deployed int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM node_server ns WHERE ns.server_id = ? AND (ns.deployed IN (1, 2) OR EXISTS (SELECT 1 FROM node_deployment d WHERE d.node_server_id = ns.id))`, id).Scan(&deployed); err != nil {
 			return err
@@ -302,4 +308,8 @@ func DeleteServer(ctx context.Context, db *sql.DB, id int64) error {
 		}
 		return nil
 	})
+	if err == nil {
+		BumpIntroVersion()
+	}
+	return err
 }

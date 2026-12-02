@@ -6,7 +6,24 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 )
+
+var introVersion atomic.Uint64
+
+func init() {
+	introVersion.Store(1)
+}
+
+// IntroVersion 返回当前进程内的产品介绍页静态版本信号，供缓存与静态生成判断失效。
+func IntroVersion() uint64 {
+	return introVersion.Load()
+}
+
+// BumpIntroVersion 递增产品介绍页静态版本信号，通知介绍页静态缓存重建。
+func BumpIntroVersion() uint64 {
+	return introVersion.Add(1)
+}
 
 // IntroRegion 描述产品介绍页展示的服务地区卡片信息（不含内部节点标识或服务器信息）。
 type IntroRegion struct {

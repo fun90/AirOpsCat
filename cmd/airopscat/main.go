@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -47,7 +48,8 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := store.Open(ctx, env("AIROPSCAT_DB", "/var/lib/airopscat/airopscat.db"))
+	dbPath := env("AIROPSCAT_DB", "/var/lib/airopscat/airopscat.db")
+	db, err := store.Open(ctx, dbPath)
 	if err != nil {
 		return err
 	}
@@ -69,6 +71,10 @@ func run() error {
 		return err
 	}
 	srv.Version = version
+	srv.IntroStaticDir = env("AIROPSCAT_INTRO_STATIC_DIR", filepath.Join(filepath.Dir(dbPath), "intro-static"))
+	if err := srv.RebuildIntroStatic(ctx); err != nil {
+		slog.Warn("预热产品介绍页静态缓存失败", "err", err)
+	}
 	hs := &http.Server{
 		Addr:              env("AIROPSCAT_LISTEN", "127.0.0.1:8080"),
 		Handler:           srv.Handler(),

@@ -2,17 +2,49 @@ package web
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"html"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/fun90/airopscat/internal/auth"
+	"github.com/fun90/airopscat/internal/crypto"
 	"github.com/fun90/airopscat/internal/store"
 )
+
+func newTestIntroServer(t *testing.T) (http.Handler, *Server, *auth.Service) {
+	t.Helper()
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "intro.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	hash, _ := auth.HashPassword("secret123")
+	if _, err := store.CreateUser(ctx, db, "admin@example.com", hash, "ADMIN", ""); err != nil {
+		t.Fatal(err)
+	}
+	a := auth.NewService(db, []byte("session-key"), []byte("csrf-key"))
+	field, err := crypto.New(crypto.DeriveKey("0123456789abcdef0123456789abcdef", "field"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(db, a, field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.IntroStaticDir = t.TempDir()
+	return s.Handler(), s, a
+}
 
 func TestIntroPageAuthRegionsAndShareLink(t *testing.T) {
 	h, a := newTestServer(t)
@@ -58,11 +90,11 @@ func TestIntroPageAuthRegionsAndShareLink(t *testing.T) {
 	}
 
 	// 3. 缺参或错误校验码返回 404
-	if rec := do(h, "GET", "/intro", nil, nil, nil); rec.Code != http.StatusNotFound {
-		t.Fatalf("缺少校验码应返回 404，实际 %d", rec.Code)
+	if rec := do(h, "GET", "/intro", nil, nil, nil); rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("缺少校验码应返回 404 且 no-store，实际 %d %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}
-	if rec := do(h, "GET", "/intro?code=wrong", nil, nil, nil); rec.Code != http.StatusNotFound {
-		t.Fatalf("错误校验码应返回 404，实际 %d", rec.Code)
+	if rec := do(h, "GET", "/intro?code=wrong", nil, nil, nil); rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("错误校验码应返回 404 且 no-store，实际 %d %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}
 
 	// 4. 正确校验码返回 200，包含动态地区、套餐、平台、多端与 OG 信息，且不泄露内部信息
@@ -70,8 +102,12 @@ func TestIntroPageAuthRegionsAndShareLink(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("正确校验码应返回 200，实际 %d", rec.Code)
 	}
-	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
-		t.Fatalf("期望 Cache-Control=no-store，实际 %q", cc)
+	const wantCC = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+	if cc := rec.Header().Get("Cache-Control"); cc != wantCC {
+		t.Fatalf("期望 Cache-Control=%q，实际 %q", wantCC, cc)
+	}
+	if rec.Header().Get("ETag") == "" || rec.Header().Get("Vary") != "Accept-Encoding" {
+		t.Fatalf("缺少 ETag 或 Vary 头：ETag=%q Vary=%q", rec.Header().Get("ETag"), rec.Header().Get("Vary"))
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
@@ -236,8 +272,8 @@ func TestIntroContactSettingsAndRendering(t *testing.T) {
 		t.Fatalf("错误校验码访问二维码应返回 404，实际 %d", rec.Code)
 	}
 	pubQR := do(h, "GET", "/intro/contact-qr?code=vip2026", nil, nil, nil)
-	if pubQR.Code != http.StatusOK || pubQR.Header().Get("Content-Type") != "image/png" || pubQR.Header().Get("Cache-Control") != "no-store" || !bytes.Equal(pubQR.Body.Bytes(), pngBytes) {
-		t.Fatalf("介绍页二维码响应异常：%d %q %q", pubQR.Code, pubQR.Header().Get("Content-Type"), pubQR.Header().Get("Cache-Control"))
+	if pubQR.Code != http.StatusOK || pubQR.Header().Get("Content-Type") != "image/png" || pubQR.Header().Get("Cache-Control") != "public, max-age=300" || pubQR.Header().Get("ETag") == "" || !bytes.Equal(pubQR.Body.Bytes(), pngBytes) {
+		t.Fatalf("介绍页二维码响应异常：%d %q %q etag=%q", pubQR.Code, pubQR.Header().Get("Content-Type"), pubQR.Header().Get("Cache-Control"), pubQR.Header().Get("ETag"))
 	}
 
 	// 4. 上传非法文件（如 SVG）应被拒绝且保留原二维码
@@ -305,4 +341,202 @@ func TestIntroContactSettingsAndRendering(t *testing.T) {
 	if strings.Contains(noContactBody, "intro-contact-card") {
 		t.Fatalf("清空全部联系方式后不应再渲染联系方式卡片")
 	}
+}
+
+func gunzipBytes(t *testing.T, data []byte) []byte {
+	t.Helper()
+	gr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("gzip.NewReader 失败：%v", err)
+	}
+	defer gr.Close()
+	out, err := io.ReadAll(gr)
+	if err != nil {
+		t.Fatalf("读取 gzip 内容失败：%v", err)
+	}
+	return out
+}
+
+func TestIntroStaticCacheCompressionAndFiles(t *testing.T) {
+	h, srv, a := newTestIntroServer(t)
+	staticDir := srv.IntroStaticDir
+	ctx := context.Background()
+	if err := store.EnsureSettings(ctx, a.DB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveServer(ctx, a.DB, srv.Field, &store.Server{Name: "sg-1", IP: "198.51.100.10", SSHPort: 22, AuthType: "PASSWORD", PriceMonths: 12, Region: "新加坡"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveNode(ctx, a.DB, &store.Node{Name: "sg-node", Type: store.NodeProxy, Protocol: "vless", Port: 443, Inbound: "{}", Region: "新加坡"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	c := login(t, h, "admin@example.com")
+	csrf := a.CSRFToken(c.Value)
+	pngBytes := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
+	if err := store.SaveSettings(ctx, a.DB, nil, map[string]string{
+		"airopscat.subscription.url": "https://sub.example.com/subscribe",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	saveResp := postMultipartSettings(t, h, c, map[string]string{
+		"csrf":                      csrf,
+		"group":                     "open",
+		store.IntroCodeKey:          "vip2026",
+		store.IntroContactNumberKey: "TG: @airops_static",
+		store.IntroContactQRCodeKey: "",
+	}, "image_file_"+store.IntroContactQRCodeKey, "qr.png", pngBytes)
+	if saveResp.Code != http.StatusSeeOther || strings.Contains(saveResp.Header().Get("Location"), "err=") {
+		t.Fatalf("保存开放配置失败：%d %s", saveResp.Code, saveResp.Header().Get("Location"))
+	}
+
+	// 1. 磁盘静态文件应立即生成，且 gzip 产物解压后与 HTML 一致
+	diskHTML, err := os.ReadFile(filepath.Join(staticDir, "index.html"))
+	if err != nil {
+		t.Fatalf("缺少静态 index.html：%v", err)
+	}
+	diskGZ, err := os.ReadFile(filepath.Join(staticDir, "index.html.gz"))
+	if err != nil {
+		t.Fatalf("缺少静态 index.html.gz：%v", err)
+	}
+	if !bytes.Equal(gunzipBytes(t, diskGZ), diskHTML) {
+		t.Fatalf("静态 index.html.gz 解压内容与 index.html 不一致")
+	}
+	diskQR, err := os.ReadFile(filepath.Join(staticDir, "contact-qr.png"))
+	if err != nil || !bytes.Equal(diskQR, pngBytes) {
+		t.Fatalf("静态 contact-qr.png 不匹配：err=%v len=%d", err, len(diskQR))
+	}
+
+	// 2. 明文响应、ETag、304 与 HEAD
+	plain := do(h, "GET", "/intro?code=vip2026", nil, nil, nil)
+	if plain.Code != http.StatusOK || !bytes.Equal(plain.Body.Bytes(), diskHTML) {
+		t.Fatalf("GET /intro 明文响应与静态文件不一致：code=%d", plain.Code)
+	}
+	etag := plain.Header().Get("ETag")
+	if etag == "" || plain.Header().Get("Last-Modified") == "" {
+		t.Fatalf("缺少 ETag 或 Last-Modified")
+	}
+	if notMod := do(h, "GET", "/intro?code=vip2026", nil, nil, map[string]string{"If-None-Match": etag}); notMod.Code != http.StatusNotModified || notMod.Body.Len() != 0 {
+		t.Fatalf("If-None-Match 应返回 304，实际 %d len=%d", notMod.Code, notMod.Body.Len())
+	}
+	if weakNotMod := do(h, "GET", "/intro?code=vip2026", nil, nil, map[string]string{"If-None-Match": "W/" + etag}); weakNotMod.Code != http.StatusNotModified {
+		t.Fatalf("弱 ETag 应返回 304，实际 %d", weakNotMod.Code)
+	}
+	headRec := do(h, "HEAD", "/intro?code=vip2026", nil, nil, nil)
+	if headRec.Code != http.StatusOK || headRec.Body.Len() != 0 {
+		t.Fatalf("HEAD /intro 响应异常：code=%d len=%d", headRec.Code, headRec.Body.Len())
+	}
+
+	// 3. 预压缩 gzip 协商（含 q=0 拒绝）
+	gzRec := do(h, "GET", "/intro?code=vip2026", nil, nil, map[string]string{"Accept-Encoding": "deflate, gzip;q=0.9, br"})
+	if gzRec.Code != http.StatusOK || gzRec.Header().Get("Content-Encoding") != "gzip" || !bytes.Equal(gunzipBytes(t, gzRec.Body.Bytes()), diskHTML) {
+		t.Fatalf("gzip 协商响应异常：code=%d ce=%q", gzRec.Code, gzRec.Header().Get("Content-Encoding"))
+	}
+	noGzRec := do(h, "GET", "/intro?code=vip2026", nil, nil, map[string]string{"Accept-Encoding": "gzip;q=0, br"})
+	if noGzRec.Code != http.StatusOK || noGzRec.Header().Get("Content-Encoding") != "" || !bytes.Equal(noGzRec.Body.Bytes(), diskHTML) {
+		t.Fatalf("gzip;q=0 不应返回压缩内容：code=%d ce=%q", noGzRec.Code, noGzRec.Header().Get("Content-Encoding"))
+	}
+
+	// 4. 带版本 hash 的二维码返回 immutable，且支持 304
+	qrPathStart := strings.Index(string(diskHTML), "/intro/contact-qr?code=vip2026&amp;v=")
+	if qrPathStart < 0 {
+		t.Fatalf("HTML 未包含带版本号的二维码地址")
+	}
+	qrPathEnd := strings.Index(string(diskHTML[qrPathStart:]), `"`)
+	qrPath := html.UnescapeString(string(diskHTML[qrPathStart : qrPathStart+qrPathEnd]))
+	qrRec := do(h, "GET", qrPath, nil, nil, nil)
+	if qrRec.Code != http.StatusOK || qrRec.Header().Get("Cache-Control") != "public, max-age=86400, immutable" {
+		t.Fatalf("带版本号二维码缓存头异常：code=%d cc=%q", qrRec.Code, qrRec.Header().Get("Cache-Control"))
+	}
+	if qr304 := do(h, "GET", qrPath, nil, nil, map[string]string{"If-None-Match": qrRec.Header().Get("ETag")}); qr304.Code != http.StatusNotModified {
+		t.Fatalf("二维码 304 失败：%d", qr304.Code)
+	}
+
+	// 5. 新增节点地区后自动失效并重建静态页面与文件
+	if _, err := store.SaveServer(ctx, a.DB, srv.Field, &store.Server{Name: "jp-1", IP: "198.51.100.11", SSHPort: 22, AuthType: "PASSWORD", PriceMonths: 12, Region: "日本"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveNode(ctx, a.DB, &store.Node{Name: "jp-node", Type: store.NodeProxy, Protocol: "vless", Port: 443, Inbound: "{}", Region: "日本"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	updated := do(h, "GET", "/intro?code=vip2026", nil, nil, nil)
+	if updated.Code != http.StatusOK || updated.Header().Get("ETag") == etag {
+		t.Fatalf("新增地区后 ETag 应变化：old=%q new=%q", etag, updated.Header().Get("ETag"))
+	}
+	if !strings.Contains(updated.Body.String(), "日本") {
+		t.Fatalf("更新后的介绍页缺少新增地区 日本")
+	}
+	newDiskHTML, err := os.ReadFile(filepath.Join(staticDir, "index.html"))
+	if err != nil || !bytes.Equal(newDiskHTML, updated.Body.Bytes()) {
+		t.Fatalf("磁盘静态 index.html 未同步更新")
+	}
+
+	// 6. 清空校验码关闭介绍页后，磁盘静态文件应被清理且接口返回 404 no-store
+	disableResp := do(h, "POST", "/admin/settings", url.Values{
+		"csrf":             {csrf},
+		"group":            {"open"},
+		store.IntroCodeKey: {""},
+	}, c, nil)
+	if disableResp.Code != http.StatusSeeOther {
+		t.Fatalf("关闭介绍页失败：%d", disableResp.Code)
+	}
+	for _, name := range []string{"index.html", "index.html.gz", "contact-qr.png"} {
+		if _, err := os.Stat(filepath.Join(staticDir, name)); !os.IsNotExist(err) {
+			t.Fatalf("关闭介绍页后应删除静态文件 %s", name)
+		}
+	}
+	if closed := do(h, "GET", "/intro?code=vip2026", nil, nil, nil); closed.Code != http.StatusNotFound || closed.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("关闭后访问应返回 404 no-store，实际 %d %q", closed.Code, closed.Header().Get("Cache-Control"))
+	}
+}
+
+func TestIntroStaticConcurrency(t *testing.T) {
+	h, srv, a := newTestIntroServer(t)
+	ctx := context.Background()
+	if err := store.EnsureSettings(ctx, a.DB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveServer(ctx, a.DB, srv.Field, &store.Server{Name: "hk-1", IP: "198.51.100.20", SSHPort: 22, AuthType: "PASSWORD", PriceMonths: 12, Region: "香港"}, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	nodeID, err := store.SaveNode(ctx, a.DB, &store.Node{Name: "hk-node", Type: store.NodeProxy, Protocol: "vless", Port: 443, Inbound: "{}", Region: "香港"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveSettings(ctx, a.DB, nil, map[string]string{
+		store.IntroCodeKey:           "vip2026",
+		"airopscat.subscription.url": "https://sub.example.com/subscribe",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	for g := range 6 {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for i := range 20 {
+				var hdr map[string]string
+				if (id+i)%2 == 0 {
+					hdr = map[string]string{"Accept-Encoding": "gzip"}
+				}
+				rec := do(h, "GET", "/intro?code=vip2026", nil, nil, hdr)
+				if rec.Code != http.StatusOK {
+					t.Errorf("并发访问状态异常：%d", rec.Code)
+					return
+				}
+			}
+		}(g)
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := range 8 {
+			_ = store.SaveSettings(ctx, a.DB, nil, map[string]string{
+				store.IntroContactNumberKey: "TG-" + string(rune('A'+i)),
+			})
+			_ = store.ToggleNode(ctx, a.DB, nodeID, i%2 == 1)
+		}
+	}()
+	wg.Wait()
 }

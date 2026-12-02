@@ -221,6 +221,7 @@ func RetireServer(ctx context.Context, db *sql.DB, id int64, deleteServer bool) 
 	if err != nil {
 		return nil, err
 	}
+	BumpIntroVersion()
 	return res, nil
 }
 
@@ -329,6 +330,9 @@ func MigrateServerPlacements(ctx context.Context, db *sql.DB, srcID, dstID int64
 	})
 	if err != nil {
 		return 0, err
+	}
+	if added > 0 {
+		BumpIntroVersion()
 	}
 	return added, nil
 }
@@ -444,12 +448,15 @@ func FinishServerMigration(ctx context.Context, db *sql.DB, srcID, dstID int64) 
 	if err != nil {
 		return 0, err
 	}
+	if moved > 0 {
+		BumpIntroVersion()
+	}
 	return moved, nil
 }
 
 // CancelServerMigration 只移除本次迁移新建的目标部署位，原有目标部署位保持不变。
 func CancelServerMigration(ctx context.Context, db *sql.DB, srcID, dstID int64) error {
-	return inTx(ctx, db, func(tx *sql.Tx) error {
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		var id int64
 		if err := tx.QueryRowContext(ctx, `SELECT id FROM server_migration WHERE source_server_id=? AND target_server_id=?`, srcID, dstID).Scan(&id); errors.Is(err, sql.ErrNoRows) {
 			return invalid("迁移记录不存在")
@@ -537,6 +544,10 @@ func CancelServerMigration(ctx context.Context, db *sql.DB, srcID, dstID int64) 
 		}
 		return writeLog(ctx, tx, "SERVER", "INFO", &srcID, "", fmt.Sprintf("已取消迁移到服务器 #%d", dstID), "action=migrate-cancel")
 	})
+	if err == nil {
+		BumpIntroVersion()
+	}
+	return err
 }
 
 // MigrationTarget 是存在迁移记录的目标；源服务器全部非待删除部署位必须仍有对应映射。

@@ -88,5 +88,8 @@ func BatchDeleteNodes(ctx context.Context, db *sql.DB, ids []int64) (int, error)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, invalid("所选节点不存在")
 	}
+	if err == nil && deleted > 0 {
+		BumpIntroVersion()
+	}
 	return deleted, err
 }

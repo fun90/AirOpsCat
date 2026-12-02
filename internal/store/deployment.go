@@ -59,7 +59,8 @@ func DeploymentRevision(ctx context.Context, db *sql.DB) (int64, error) {
 // 成功且部署期间数据未变化时同步部署位状态：待删除物理删除（节点无剩余部署位且未被引用则一并删除），
 // 待部署且节点未禁用的置已部署（禁用节点保持待部署，决策 20 第 5 条）；失败只写结果，部署位不变。
 func recordDeployment(ctx context.Context, db *sql.DB, serverID int64, configSHA256 string, success bool, message string, revision *int64, snapshots []DeploymentSnapshot) error {
-	return inTx(ctx, db, func(tx *sql.Tx) error {
+	applied := false
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		now := FormatTime(nowFunc())
 		applyPlacements := true
 		if success && revision != nil {
@@ -78,6 +79,7 @@ func recordDeployment(ctx context.Context, db *sql.DB, serverID int64, configSHA
 			}
 		}
 		if success && applyPlacements {
+			applied = true
 			// 确认部署及清理待删除项不改变待下发配置；事务内保留版本，避免并行部署互相失效。
 			var confirmedRevision int64
 			if err := tx.QueryRowContext(ctx, `SELECT revision FROM deploy_revision WHERE id=1`).Scan(&confirmedRevision); err != nil {
@@ -135,4 +137,8 @@ func recordDeployment(ctx context.Context, db *sql.DB, serverID int64, configSHA
 		}
 		return nil
 	})
+	if err == nil && applied {
+		BumpIntroVersion()
+	}
+	return err
 }
