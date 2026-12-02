@@ -540,3 +540,130 @@ func TestIntroStaticConcurrency(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+func TestIntroDomainSettingPriorityAndRebuild(t *testing.T) {
+	h, srv, a := newTestIntroServer(t)
+	staticDir := srv.IntroStaticDir
+	ctx := context.Background()
+	if err := store.EnsureSettings(ctx, a.DB); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveSettings(ctx, a.DB, nil, map[string]string{
+		store.IntroCodeKey:           "vip2026",
+		"airopscat.subscription.url": "https://cat.example.com/subscribe",
+		"airopscat.domain":           "https://panel.example.com",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	c := login(t, h, "admin@example.com")
+	csrf := a.CSRFToken(c.Value)
+
+	// 1. 合法/非法值校验
+	for _, bad := range []string{
+		"ftp://intro.example.com",
+		"https://intro.example.com/subpath",
+		"intro.example.com/subpath",
+		"https://user@intro.example.com",
+		"https://intro.example.com?a=1",
+		"intro example.com",
+	} {
+		resp := do(h, "POST", "/admin/settings", url.Values{
+			"csrf":               {csrf},
+			"group":              {"open"},
+			store.IntroDomainKey: {bad},
+		}, c, nil)
+		if !strings.Contains(resp.Header().Get("Location"), "err=") {
+			t.Fatalf("非法介绍页域名 %q 应被拒绝：%s", bad, resp.Header().Get("Location"))
+		}
+	}
+
+	// 未配置介绍页域名时使用 subscription.url 且后台/概览预览走站内路径
+	initialPage := do(h, "GET", "/intro?code=vip2026", nil, nil, nil)
+	if initialPage.Code != http.StatusOK || !strings.Contains(initialPage.Body.String(), "https://cat.example.com/intro?code=vip2026") {
+		t.Fatalf("未配置介绍页域名时应回退 subscription.url")
+	}
+	initialETag := initialPage.Header().Get("ETag")
+
+	// 2. 配置带协议的介绍页域名（含末尾斜杠，应规范化并优先于 subscription.url）
+	saveHTTPS := do(h, "POST", "/admin/settings", url.Values{
+		"csrf":               {csrf},
+		"group":              {"open"},
+		store.IntroDomainKey: {"https://intro.example.com/"},
+	}, c, nil)
+	if saveHTTPS.Code != http.StatusSeeOther || strings.Contains(saveHTTPS.Header().Get("Location"), "err=") {
+		t.Fatalf("保存带协议介绍页域名失败：%d %s", saveHTTPS.Code, saveHTTPS.Header().Get("Location"))
+	}
+
+	introHTTPS := do(h, "GET", "/intro?code=vip2026", nil, nil, nil)
+	if introHTTPS.Code != http.StatusOK || introHTTPS.Header().Get("ETag") == initialETag {
+		t.Fatalf("修改介绍页域名后 ETag 应更新：old=%q new=%q", initialETag, introHTTPS.Header().Get("ETag"))
+	}
+	bodyHTTPS := introHTTPS.Body.String()
+	for _, want := range []string{
+		`property="og:url" content="https://intro.example.com/intro?code=vip2026"`,
+		`property="og:image" content="https://intro.example.com/static/img/logo-light.png"`,
+		`data-intro-copy="https://intro.example.com/intro?code=vip2026"`,
+	} {
+		if !strings.Contains(bodyHTTPS, want) {
+			t.Errorf("介绍页未使用独立域名：%s", want)
+		}
+	}
+	if !strings.Contains(html.UnescapeString(bodyHTTPS), `"shareUrl":"https://intro.example.com/intro?code=vip2026"`) {
+		t.Errorf("IntroJSON shareUrl 未使用独立域名")
+	}
+	diskHTML, err := os.ReadFile(filepath.Join(staticDir, "index.html"))
+	if err != nil || !strings.Contains(string(diskHTML), "https://intro.example.com/intro?code=vip2026") {
+		t.Fatalf("磁盘静态 index.html 未更新为独立域名")
+	}
+
+	// 后台设置页与概览页预览入口均应指向独立介绍页域名
+	settingsHTML := do(h, "GET", "/admin/settings?group=open", nil, c, nil).Body.String()
+	if !strings.Contains(settingsHTML, "https://intro.example.com/intro?code=vip2026") || !strings.Contains(settingsHTML, `href="https://intro.example.com/intro?code=vip2026"`) {
+		t.Fatalf("系统配置页未展示独立介绍页域名预览链接")
+	}
+	dashHTML := do(h, "GET", "/admin", nil, c, nil).Body.String()
+	if !strings.Contains(dashHTML, `href="https://intro.example.com/intro?code=vip2026"`) {
+		t.Fatalf("概览页顶部入口未使用独立介绍页域名")
+	}
+
+	// 3. 配置裸域名（带端口/无协议）应按请求协议拼接
+	saveBare := do(h, "POST", "/admin/settings", url.Values{
+		"csrf":               {csrf},
+		"group":              {"open"},
+		store.IntroDomainKey: {"intro-bare.example.com"},
+	}, c, nil)
+	if saveBare.Code != http.StatusSeeOther || strings.Contains(saveBare.Header().Get("Location"), "err=") {
+		t.Fatalf("保存裸域名失败：%s", saveBare.Header().Get("Location"))
+	}
+	bareHTTP := do(h, "GET", "/intro?code=vip2026", nil, nil, nil).Body.String()
+	if !strings.Contains(bareHTTP, "http://intro-bare.example.com/intro?code=vip2026") {
+		t.Fatalf("HTTP 请求下裸域名应生成 http:// 前缀")
+	}
+	reqHTTPS := httptest.NewRequest("GET", "/intro?code=vip2026", nil)
+	reqHTTPS.RemoteAddr = "127.0.0.1:12345"
+	reqHTTPS.Header.Set("X-Forwarded-Proto", "https")
+	recHTTPS := httptest.NewRecorder()
+	h.ServeHTTP(recHTTPS, reqHTTPS)
+	if !strings.Contains(recHTTPS.Body.String(), "https://intro-bare.example.com/intro?code=vip2026") {
+		t.Fatalf("HTTPS 请求下裸域名应生成 https:// 前缀")
+	}
+
+	// 4. 清空介绍页域名后应回退到 subscription.url 与站内相对预览路径
+	clearDomain := do(h, "POST", "/admin/settings", url.Values{
+		"csrf":               {csrf},
+		"group":              {"open"},
+		store.IntroDomainKey: {""},
+	}, c, nil)
+	if clearDomain.Code != http.StatusSeeOther || strings.Contains(clearDomain.Header().Get("Location"), "err=") {
+		t.Fatalf("清空介绍页域名失败：%s", clearDomain.Header().Get("Location"))
+	}
+	reverted := do(h, "GET", "/intro?code=vip2026", nil, nil, nil).Body.String()
+	if !strings.Contains(reverted, "https://cat.example.com/intro?code=vip2026") {
+		t.Fatalf("清空介绍页域名后未回退到 subscription.url")
+	}
+	dashReverted := do(h, "GET", "/admin", nil, c, nil).Body.String()
+	if !strings.Contains(dashReverted, `href="/intro?code=vip2026"`) {
+		t.Fatalf("清空介绍页域名后概览页未回退到相对路径")
+	}
+}

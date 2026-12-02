@@ -67,6 +67,9 @@ func settingType(key string) string {
 	if key == IntroCodeKey {
 		return "intro_code"
 	}
+	if key == IntroDomainKey {
+		return "intro_domain"
+	}
 	if key == IntroContactNumberKey {
 		return "contact_number"
 	}
@@ -122,7 +125,7 @@ func SaveSettings(ctx context.Context, db *sql.DB, cipher *crypto.Cipher, kv map
 	}
 	for k := range kv {
 		switch strings.ToLower(k) {
-		case IntroCodeKey, IntroContactNumberKey, IntroContactQRCodeKey, "airopscat.subscription.url", "airopscat.domain":
+		case IntroCodeKey, IntroDomainKey, IntroContactNumberKey, IntroContactQRCodeKey, "airopscat.subscription.url", "airopscat.domain":
 			BumpIntroVersion()
 			return nil
 		}
@@ -196,6 +199,15 @@ func saveSetting(ctx context.Context, db dbtx, cipher *crypto.Cipher, key, value
 			if value != "" {
 				invalid = !introCodePattern.MatchString(value)
 			}
+		case "intro_domain":
+			if value != "" {
+				normalized, ok := normalizeIntroDomain(value)
+				if !ok {
+					invalid = true
+				} else {
+					value = normalized
+				}
+			}
 		case "contact_number":
 			if value != "" {
 				invalid = utf8.RuneCountInString(value) > 64 || strings.ContainsAny(value, "\r\n")
@@ -211,6 +223,28 @@ func saveSetting(ctx context.Context, db dbtx, cipher *crypto.Cipher, key, value
 	}
 	_, err = db.ExecContext(ctx, `UPDATE system_config SET config_value=?,update_time=? WHERE config_key=?`, value, FormatTime(time.Now()), key)
 	return err
+}
+
+func normalizeIntroDomain(raw string) (string, bool) {
+	if strings.ContainsAny(raw, " \t\r\n") {
+		return "", false
+	}
+	trimmed := strings.TrimRight(raw, "/")
+	if trimmed == "" {
+		return "", false
+	}
+	if strings.Contains(trimmed, "://") {
+		u, err := url.Parse(trimmed)
+		if err != nil || u == nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+			return "", false
+		}
+		return u.Scheme + "://" + u.Host, true
+	}
+	u, err := url.Parse("https://" + trimmed)
+	if err != nil || u == nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {
+		return "", false
+	}
+	return u.Host, true
 }
 
 // From、To 为 YYYY-MM-DD，含当天；空表示不限。

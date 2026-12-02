@@ -109,8 +109,13 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		if cur.Key == "open" {
 			if code := store.ConfigValue(r.Context(), s.DB, store.IntroCodeKey); code != "" {
 				path := "/intro?code=" + url.QueryEscape(code)
-				d["IntroPreviewPath"] = path
-				d["IntroShareURL"] = introBaseURL(r, s.DB) + path
+				shareURL := introBaseURL(r, s.DB) + path
+				previewPath := path
+				if store.ConfigValue(r.Context(), s.DB, store.IntroDomainKey) != "" {
+					previewPath = shareURL
+				}
+				d["IntroPreviewPath"] = previewPath
+				d["IntroShareURL"] = shareURL
 			}
 		}
 	}
@@ -201,7 +206,7 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request) {
 func hasIntroSettingChange(kv map[string]string) bool {
 	for k := range kv {
 		switch strings.ToLower(k) {
-		case store.IntroCodeKey, store.IntroContactNumberKey, store.IntroContactQRCodeKey, "airopscat.subscription.url", "airopscat.domain":
+		case store.IntroCodeKey, store.IntroDomainKey, store.IntroContactNumberKey, store.IntroContactQRCodeKey, "airopscat.subscription.url", "airopscat.domain":
 			return true
 		}
 	}

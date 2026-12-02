@@ -732,7 +732,11 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		d["OnlineAt"] = latest.In(store.Shanghai).Format("15:04")
 	}
 	if code := store.ConfigValue(ctx, s.DB, store.IntroCodeKey); code != "" {
-		d["IntroPreviewPath"] = "/intro?code=" + url.QueryEscape(code)
+		previewPath := "/intro?code=" + url.QueryEscape(code)
+		if store.ConfigValue(ctx, s.DB, store.IntroDomainKey) != "" {
+			previewPath = introBaseURL(r, s.DB) + previewPath
+		}
+		d["IntroPreviewPath"] = previewPath
 	}
 	s.render(w, "dashboard", http.StatusOK, d)
 }

@@ -59,24 +59,34 @@ func reqOrigin(r *http.Request) string {
 	return reqScheme(r) + "://" + r.Host
 }
 
+func parseOriginSetting(r *http.Request, raw string) (baseURL string, schemeBound, ok bool) {
+	if raw == "" {
+		return "", false, false
+	}
+	if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+		if u, err := url.Parse(raw); err == nil && u.Host != "" {
+			return u.Scheme + "://" + u.Host, false, true
+		}
+		return "", false, false
+	}
+	return reqScheme(r) + "://" + strings.TrimRight(raw, "/"), true, true
+}
+
 func introBaseURLMeta(r *http.Request, db *sql.DB) (baseURL string, hostBound, schemeBound bool) {
 	ctx := context.Background()
 	if r != nil {
 		ctx = r.Context()
+	}
+	if base, sb, ok := parseOriginSetting(r, store.ConfigValue(ctx, db, store.IntroDomainKey)); ok {
+		return base, false, sb
 	}
 	if sub := store.ConfigValue(ctx, db, "airopscat.subscription.url"); sub != "" {
 		if u, err := url.Parse(sub); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
 			return u.Scheme + "://" + u.Host, false, false
 		}
 	}
-	if dom := store.ConfigValue(ctx, db, "airopscat.domain"); dom != "" {
-		if strings.HasPrefix(dom, "http://") || strings.HasPrefix(dom, "https://") {
-			if u, err := url.Parse(dom); err == nil && u.Host != "" {
-				return u.Scheme + "://" + u.Host, false, false
-			}
-		} else {
-			return reqScheme(r) + "://" + strings.TrimRight(dom, "/"), false, true
-		}
+	if base, sb, ok := parseOriginSetting(r, store.ConfigValue(ctx, db, "airopscat.domain")); ok {
+		return base, false, sb
 	}
 	return reqOrigin(r), true, false
 }

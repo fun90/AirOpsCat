@@ -11,6 +11,7 @@ var SettingDefaults = map[string]struct{ Group, Value string }{
 	"airopscat.subscription.url": {"open", "http://localhost:8080/subscribe"},
 	"airopscat.docs.url":         {"open", ""}, "airopscat.domain": {"open", ""},
 	IntroCodeKey:          {"open", ""},
+	IntroDomainKey:        {"open", ""},
 	IntroContactNumberKey: {"open", ""},
 	IntroContactQRCodeKey: {"open", ""},
 	"airopscat.api.token": {"open", ""}, "airopscat.apple.id": {"open", ""}, "airopscat.apple.pwd": {"open", ""},
@@ -38,6 +39,9 @@ const ProbeServersKey = "airopscat.probe.server-ids"
 
 // IntroCodeKey 是产品介绍页（/intro?code=...）的访问校验码；留空表示关闭访问。
 const IntroCodeKey = "airopscat.intro.code"
+
+// IntroDomainKey 是产品介绍页独立域名或访问前缀（如 intro.example.com 或 https://intro.example.com）；留空回退订阅地址或系统域名。
+const IntroDomainKey = "airopscat.intro.domain"
 
 // IntroContactNumberKey 是产品介绍页「联系开通」展示的联系号码（微信号、QQ、Telegram 或手机号等）。
 const IntroContactNumberKey = "airopscat.intro.contact-number"
