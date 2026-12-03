@@ -23,6 +23,7 @@ func TestIdleServers(t *testing.T) {
 	}
 	online("a1", "1.1.1.1", now.AddDate(0, 0, -1))
 	online("a1", "1.1.1.1", now.AddDate(0, 0, -2))
+	online("A1", "1.1.1.1", now.AddDate(0, 0, -3))   // 账号列 NOCASE，大小写不同仍是同一账户
 	online("old", "1.1.1.1", now.AddDate(0, 0, -40)) // 窗口外不计
 	for i := range 10 {
 		online(fmt.Sprint("b", i), "2.2.2.2", now)
@@ -43,7 +44,7 @@ func TestIdleServers(t *testing.T) {
 				t.Fatalf("高使用不应为候选: %+v", s)
 			}
 		case 3:
-			if s.Candidate || len(s.Blockers) != 2 || s.MonthlyCents != nil {
+			if s.Candidate || len(s.Blockers) != 2 || s.MonthlyCents != nil || s.ActiveAccounts != 0 {
 				t.Fatalf("唯一节点与地区唯一应阻断: %+v", s)
 			}
 		}

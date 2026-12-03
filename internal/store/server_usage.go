@@ -44,12 +44,13 @@ func IdleServers(ctx context.Context, db *sql.DB, at time.Time) ([]IdleServer, e
 	at = at.In(Shanghai)
 	rows, err := db.QueryContext(ctx, `SELECT s.id, coalesce(s.name,''), s.ip, coalesce(s.region,''), coalesce(s.supplier,''), coalesce(s.supplier_url,''), coalesce(s.expire_date,''),
  coalesce(s.server_type,0), s.price, s.price_months,
- (SELECT count(DISTINCT o.account_no) FROM account_online_ip o WHERE o.node_ip=s.ip AND o.last_online_time>=?),
- coalesce(v.rx_bytes,0)+coalesce(v.tx_bytes,0), v.id IS NOT NULL
+ coalesce(o.n,0), coalesce(v.rx_bytes,0)+coalesce(v.tx_bytes,0), v.id IS NOT NULL
  FROM server s
  LEFT JOIN server_metrics v ON v.id=`+latestVnstatSQL+`
+ LEFT JOIN (SELECT node_ip, count(DISTINCT account_no) AS n FROM account_online_ip WHERE last_online_time>=? GROUP BY node_ip) o ON o.node_ip=s.ip
  WHERE s.disabled=0 AND s.external_server=0 ORDER BY s.id`,
-		append([]any{FormatTime(at.AddDate(0, 0, -idleWindowDays))}, vnstatPeriodArgs(at)...)...)
+		// 在线账户数先按 node_ip 一次聚合再关联；逐台相关子查询会让每台服务器各扫一遍统计窗口内的在线记录。
+		append(vnstatPeriodArgs(at), FormatTime(at.AddDate(0, 0, -idleWindowDays)))...)
 	if err != nil {
 		return nil, err
 	}
