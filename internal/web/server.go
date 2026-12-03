@@ -3,9 +3,7 @@ package web
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,7 +16,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"path"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,6 +52,7 @@ type Server struct {
 	loginRate           *auth.RateLimiter
 	probeLoad           func(string) ([]byte, error) // 测试可注入探测程序；生产使用内嵌产物
 	pages               map[string]*template.Template
+	static              *staticSet
 	introStatic         *introStaticCache
 
 	deployQ *deployQueue // 后台部署任务队列
@@ -100,12 +98,20 @@ func New(db *sql.DB, a *auth.Service, field *crypto.Cipher) (*Server, error) {
 	s.Guard = guard.New(db)
 	s.deployQ = s.newDeployQueue()
 	s.initTasks()
-	base, err := template.New("").Funcs(funcs).ParseFS(assets.FS, baseTemplates...)
+	staticFS, err := fs.Sub(assets.FS, "static")
+	if err != nil {
+		return nil, err
+	}
+	if s.static, err = loadStatic(staticFS); err != nil {
+		return nil, err
+	}
+	tfs := templateFS{FS: assets.FS, static: s.static}
+	base, err := template.New("").Funcs(funcs).ParseFS(tfs, baseTemplates...)
 	if err != nil {
 		return nil, err
 	}
 	for _, name := range pageNames {
-		t, err := template.Must(base.Clone()).ParseFS(assets.FS, "templates/"+name+".html")
+		t, err := template.Must(base.Clone()).ParseFS(tfs, "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -117,8 +123,7 @@ func New(db *sql.DB, a *auth.Service, field *crypto.Cipher) (*Server, error) {
 // Handler 返回完整的 HTTP 处理链。
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	static, _ := fs.Sub(assets.FS, "static")
-	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(static, http.FileServerFS(static))))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", s.static))
 	mux.HandleFunc("GET /healthz", s.healthz)
 	s.subscriptionRoutes(mux)
 	s.introRoutes(mux)
@@ -153,7 +158,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/admin", s.requireRole("ADMIN", admin))
 	mux.Handle("/admin/", s.requireRole("ADMIN", admin))
 
-	return recoverer(securityHeaders(sameOrigin(mux)))
+	return recoverer(securityHeaders(sameOrigin(compressResponses(mux))))
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
@@ -312,32 +317,6 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		if auth.IsHTTPS(r) {
 			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-func cacheStatic(staticFS fs.FS, next http.Handler) http.Handler {
-	etags := map[string]string{}
-	_ = fs.WalkDir(staticFS, ".", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		if b, err := fs.ReadFile(staticFS, name); err == nil {
-			sum := sha256.Sum256(b)
-			etags[name] = `"` + hex.EncodeToString(sum[:8]) + `"`
-		}
-		return nil
-	})
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=86400")
-		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-		if etag := etags[name]; etag != "" {
-			w.Header().Set("ETag", etag)
-			if (r.Method == http.MethodGet || r.Method == http.MethodHead) && matchETag(r.Header.Get("If-None-Match"), etag) {
-				w.WriteHeader(http.StatusNotModified)
-				return
-			}
 		}
 		next.ServeHTTP(w, r)
 	})

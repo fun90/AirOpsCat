@@ -3,6 +3,8 @@
 ## 设计原则
 
 - 统一使用 `coss.com/ui` 视觉与交互体系：样式定义在 `web/static/css/coss.css`（设计令牌、栅格/工具类与基础组件），业务专属微调写在 `web/static/css/app.css`；交互原语由 `web/static/js/coss-ui.js` 提供，图标统一使用 `web/static/icons/lucide.svg`（Lucide SVG sprite）。新增模板类须已在样式表中定义，`web/assets_test.go` 会校验遗漏。
+- 模板和 JS/CSS 引用静态资源写成 `/static/<路径>?v=1`：服务端启动时把 `?v=` 的值改写为内容哈希，带当前哈希的请求按一年 immutable 缓存，改动文件无需手动调版本号；不带 `?v=` 的引用只缓存一天。
+- `layout.html` 只引入全局脚本，所有页面必须一致（局部导航比较资源列表，不一致就整页刷新）。只在部分页面用到的较大脚本登记到 `web/static/js/page.js` 的 `PAGE_SCRIPTS`（触发选择器 → 脚本），页面出现对应元素时才加载；脚本内部仍用 `AirOpsPage.register` 挂载。
 - 行内 `style` 仅用于运行时动态值（如标签颜色、进度条百分比）。宽度等固定约束写成样式类。
 - 靠布局表达，页面只保留状态型提示（错误、未绑定服务商这类当前状态）。操作说明写进字段下的 `form-hint` 或确认弹窗。
 - 页面按下方「页面模式」组装；同一件事在所有页面只有一种做法。新页面先套用已有模式，确需新模式时先在本文档补充再实现。

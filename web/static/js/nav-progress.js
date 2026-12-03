@@ -21,8 +21,9 @@ function nativeRequired() {
   return 'navigationNative' in document.body.dataset || document.querySelector('.modal-backdrop, .offcanvas-backdrop');
 }
 
+// 按需插入的页面脚本（page.js）不算全局资源。
 function assets(doc) {
-  return Array.from(doc.querySelectorAll('script, link[rel="stylesheet"]'), el =>
+  return Array.from(doc.querySelectorAll('script:not([data-page-script]), link[rel="stylesheet"]'), el =>
     el.tagName === 'SCRIPT' ? [el.getAttribute('src'), el.type, el.textContent] : [el.getAttribute('href')]
   );
 }
@@ -139,10 +140,84 @@ function restoreFocus(key, root) {
   return true;
 }
 
+// 局部导航只接管控制台内的普通链接。
+function softURL(link) {
+  if (link.target || link.hasAttribute('download') || link.hasAttribute('data-bs-toggle') || nativeRequired()) return null;
+  const url = new URL(link.href, location.href);
+  if (url.origin !== location.origin || !/^\/admin(?:\/|$)/.test(url.pathname)) return null;
+  return url;
+}
+
+function fetchPage(url, signal) {
+  return fetch(url.href, { signal, headers: { Accept: 'text/html' }, cache: 'no-store' }).then(async response => {
+    if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html') ||
+        response.headers.has('Content-Disposition')) throw new Error('需要整页导航');
+    return { url: response.url, html: await response.text() };
+  });
+}
+
+// —— 预取 ——
+// 鼠标在链接上停留片刻、或触屏按下时，提前请求目标页；点击时直接复用，省掉等待响应的时间。
+// 只预取只读页面（列表、新建、编辑、详情）；仅保留一条，鼠标离开链接、提交表单或超过 PREFETCH_TTL 即作废。
+const PREFETCH_TTL = 10000;
+const PREFETCH_DELAY = 80;
+const PREFETCH_PATH = /^\/admin(?:\/[a-z-]+(?:\/idle|\/new)?|\/[a-z-]+\/\d+\/(?:edit|bindings|records)|\/monitor\/\d+|\/domains\/\d+\/records\/(?:new|\d+\/edit))?\/?$/;
+let prefetched = null;
+let hoverLink = null;
+let hoverTimer = 0;
+const pageKey = url => url.pathname + url.search;
+
+function dropPrefetch() {
+  prefetched?.controller.abort();
+  prefetched = null;
+}
+
+function prefetch(link) {
+  const url = softURL(link);
+  if (!url || pending || !PREFETCH_PATH.test(url.pathname) || pageKey(url) === route) return;
+  if (prefetched?.key === pageKey(url) && performance.now() - prefetched.at < PREFETCH_TTL) return;
+  dropPrefetch();
+  const controller = new AbortController();
+  const promise = fetchPage(url, controller.signal);
+  promise.catch(() => {});
+  prefetched = { key: pageKey(url), link, at: performance.now(), promise, controller };
+}
+
+function takePrefetched(url) {
+  const hit = prefetched;
+  prefetched = null;
+  if (hit && hit.key === pageKey(url) && performance.now() - hit.at < PREFETCH_TTL) return hit;
+  hit?.controller.abort();
+  return null;
+}
+
+document.addEventListener('pointerover', event => {
+  if (event.pointerType !== 'mouse') return;
+  const link = event.target.closest?.('a[href]');
+  if (!link || link === hoverLink) return;
+  clearTimeout(hoverTimer);
+  hoverLink = link;
+  hoverTimer = setTimeout(() => prefetch(link), PREFETCH_DELAY);
+}, { passive: true });
+document.addEventListener('pointerout', event => {
+  // 触屏抬起时会先触发 pointerout 再触发 click，只按鼠标离开作废
+  if (event.pointerType !== 'mouse' || !hoverLink || hoverLink.contains(event.relatedTarget)) return;
+  clearTimeout(hoverTimer);
+  if (prefetched?.link === hoverLink) dropPrefetch();
+  hoverLink = null;
+}, { passive: true });
+document.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  const link = event.target.closest?.('a[href]');
+  if (link) prefetch(link);
+}, { passive: true });
+document.addEventListener('pointercancel', event => { if (event.pointerType !== 'mouse') dropPrefetch(); }, { passive: true });
+
 let navSeq = 0;
 let activeTransition = null;
 let cleanupTransition = null;
 async function navigate(url, restoreEntry, link) {
+  const hit = takePrefetched(url);
   stop();
   // data-loading 链接（如排序列头）把图标换成加载动画；成功时随旧页面一起替换。
   const icon = link?.hasAttribute('data-loading') ? link.querySelector('.coss-icon, i') : null;
@@ -160,21 +235,26 @@ async function navigate(url, restoreEntry, link) {
   const timeout = setTimeout(() => request.abort(), 15000);
   let committed = false;
   try {
-    const response = await fetch(url.href, {
-      signal: request.signal, headers: { Accept: 'text/html' }, cache: 'no-store'
-    });
-    if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html') ||
-        response.headers.has('Content-Disposition')) throw new Error('需要整页导航');
-    const nextURL = new URL(response.url);
+    let loaded = null;
+    if (hit) {
+      request.signal.addEventListener('abort', () => hit.controller.abort(), { once: true });
+      loaded = await hit.promise.catch(() => null);
+      if (pending !== request) return;
+    }
+    loaded ||= await fetchPage(url, request.signal);
+    const nextURL = new URL(loaded.url);
     if (nextURL.origin !== location.origin) throw new Error('跨站跳转');
     if (!nextURL.hash) nextURL.hash = url.hash;
-    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const doc = new DOMParser().parseFromString(loaded.html, 'text/html');
     if (pending !== request) return;
     const nextPage = doc.querySelector('.page-wrapper');
     const nextHeader = doc.querySelector('.page > header');
     if (!nextPage || !nextHeader || JSON.stringify(assets(doc)) !== initialAssets || nativeRequired()) {
       throw new Error('页面需要重新加载');
     }
+    // 目标页用到的按需脚本先加载完，换页后 mount 即可直接初始化
+    await window.AirOpsPage.load(nextPage);
+    if (pending !== request) return;
     const page = document.querySelector('.page-wrapper');
     const header = document.querySelector('.page > header');
     // 后退前进时 location 已是目标地址，旧页面路径以已渲染的 route 为准
@@ -315,9 +395,8 @@ window.addEventListener('scroll', () => { positions.set(entry, [scrollX, scrollY
 document.addEventListener('click', event => {
   const link = event.target.closest('a[href]');
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (link.target || link.hasAttribute('download') || link.hasAttribute('data-bs-toggle') || nativeRequired()) return;
-  const url = new URL(link.href, location.href);
-  if (url.origin !== location.origin || !/^\/admin(?:\/|$)/.test(url.pathname)) return;
+  const url = softURL(link);
+  if (!url) return;
   if (url.pathname + url.search === route && url.hash) { stop(); return; }
   event.preventDefault();
   positions.set(entry, [scrollX, scrollY]);
@@ -355,7 +434,7 @@ document.addEventListener('submit', event => {
   navigate(url, undefined, submitter || form);
 });
 // 其余表单仍走原生提交，避免等待中的 GET 覆盖提交结果。
-document.addEventListener('submit', event => { if (!event.defaultPrevented) stop(); });
+document.addEventListener('submit', event => { dropPrefetch(); if (!event.defaultPrevented) stop(); });
 // 离开文档后交还浏览器恢复滚动（刷新、跨文档后退）；回到本文档再由局部导航接管。
 window.addEventListener('pagehide', () => { stop(); history.scrollRestoration = 'auto'; });
 window.addEventListener('pageshow', () => { stop(); history.scrollRestoration = 'manual'; });
