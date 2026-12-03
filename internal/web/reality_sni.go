@@ -95,6 +95,7 @@ func (s *Server) realitySNIPage(w http.ResponseWriter, r *http.Request, status i
 	}
 	d := s.pageData(r, "Reality SNI", "reality-sni")
 	d["List"], d["Form"], d["FormErr"] = list, form, formErr
+	d["New"] = r.URL.Query().Get("new") == "1"
 	s.render(w, "reality_sni", status, d)
 }
 

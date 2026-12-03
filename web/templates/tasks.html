@@ -1,6 +1,6 @@
 {{define "content"}}
 <div class="card sheet"><div class="table-responsive"><table class="table table-vcenter card-table">
-<thead><tr><th>任务</th><th class="d-none d-md-table-cell">上次开始</th><th class="d-none d-md-table-cell">状态 / 结果</th><th class="w-1"></th></tr></thead>
+<thead><tr><th>任务</th><th class="d-none d-md-table-cell">上次开始</th><th class="d-none d-md-table-cell">状态 / 结果</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
 <tbody>{{range $key,$t:=.Tasks}}<tr>
 <td class="text-break">
   <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -14,6 +14,6 @@
 </td>
 <td class="d-none d-md-table-cell text-nowrap">{{$t.Last}}</td>
 <td class="d-none d-md-table-cell text-break">{{if $t.Running}}<span class="badge bg-blue-lt">运行中</span>{{else}}{{$t.Result}}{{end}}</td>
-<td class="text-nowrap"><form method="post" action="/admin/tasks/{{$key}}/run"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-outline-primary"{{if $t.Running}} disabled{{end}}>执行一次</button></form></td>
+<td>{{template "rowActions" (rowActions $.CSRF (act "post" "执行一次" (printf "/admin/tasks/%s/run" $key) "Icon" "rocket" "Disabled" $t.Running))}}</td>
 </tr>{{end}}</tbody></table></div></div>
 {{end}}

@@ -41,6 +41,7 @@ func (s *Server) tagList(w http.ResponseWriter, r *http.Request) {
 	}
 	d := s.pageData(r, "标签", "tags")
 	d["List"], d["Q"], d["Tag"] = list, q, tag
+	d["New"] = r.URL.Query().Get("new") == "1" // 编辑弹窗之外再打开新增弹窗
 	d["Page"], d["Pages"] = page, (total+size-1)/size
 	d["EditReturn"] = tagListLocation(r).String()
 	s.render(w, "tags", http.StatusOK, d)
@@ -103,6 +104,7 @@ func tagListLocation(r *http.Request) *url.URL {
 	if target := adminPageURL(raw); target != nil && target.Path == list {
 		q := target.Query()
 		q.Del("edit")
+		q.Del("new")
 		target.RawQuery = q.Encode()
 		return target
 	}

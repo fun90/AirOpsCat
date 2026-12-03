@@ -140,11 +140,6 @@ func (s *Server) nodeList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	pendingServers, err := store.PendingDeployServers(r.Context(), s.DB)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
 	list, total, err := store.NodeList(r.Context(), s.DB, f, page, size)
 	if err != nil {
 		s.fail(w, r, err)
@@ -224,43 +219,25 @@ func (s *Server) nodeList(w http.ResponseWriter, r *http.Request) {
 	d["Online"], d["Servers"], d["Pointed"], d["Failover"], d["Briefs"], d["ProbeSum"], d["ProbeFailRounds"] = online, servers, pointed, failover, briefs, probeSum, store.ProbeFailRounds
 	d["List"], d["Tags"], d["Q"], d["Page"], d["Pages"] = list, tags, f.Search, page, (total+size-1)/size
 	d["Type"], d["Status"], d["TagID"] = q.Get("type"), q.Get("status"), q.Get("tag")
-	d["Tabs"], d["PendingServers"] = nodeTabs(q, counts), len(pendingServers)
+	d["Tabs"] = nodeTabs(q, counts)
 	d["Sort"], d["SortAsc"] = f.Sort, f.Asc
 	d["SortName"], d["SortStatus"] = sortHeader(q, "name", f.Sort, f.Asc), sortHeader(q, "status", f.Sort, f.Asc)
 	s.render(w, "nodes", http.StatusOK, d)
 }
 
-type nodeTab struct {
-	Label, URL string
-	Active     bool
-	Count      int
-	Alert      bool // 有数量时需要关注
-}
-
-// nodeTabs 生成状态 tab：保留搜索、类型、标签和排序，页码回到第一页。
-func nodeTabs(q url.Values, counts map[int]int) []nodeTab {
-	cur := q.Get("status")
+// nodeTabs 生成节点状态 tab；全部、已部署之外的状态有数量时需要关注。
+func nodeTabs(q url.Values, counts map[int]int) []statusTab {
 	defs := []struct {
-		label  string
-		status string
-		key    int
-		alert  bool
+		label, status string
+		key           int
+		alert         bool
 	}{{"全部", "", -2, false}, {"待部署", "0", store.PendingDeploy, true}, {"已部署", "1", store.Deployed, false},
 		{"待删除", "2", store.PendingDelete, true}, {"无部署位", "-1", -1, true}, {"国内不可达", "3", store.StatusUnreachable, true}, {"落地不可达", "4", store.StatusLandingUnreachable, true}}
-	tabs := make([]nodeTab, 0, len(defs))
-	for _, d := range defs {
-		next := url.Values{}
-		for k, v := range q {
-			if k != "page" && k != "status" && k != "msg" && k != "err" {
-				next[k] = v
-			}
-		}
-		if d.status != "" {
-			next.Set("status", d.status)
-		}
-		tabs = append(tabs, nodeTab{d.label, "?" + next.Encode(), cur == d.status, counts[d.key], d.alert && counts[d.key] > 0})
+	tabs := make([]tabDef, len(defs))
+	for i, d := range defs {
+		tabs[i] = tabDef{d.label, d.status, d.alert, counts[d.key]}
 	}
-	return tabs
+	return statusTabs(q, "status", tabs)
 }
 
 func formFromNode(n *store.Node) *NodeForm {

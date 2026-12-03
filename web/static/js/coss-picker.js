@@ -59,7 +59,7 @@ window.AirOpsPage.register(function () {
         svg.setAttribute('class', 'coss-icon coss-dt-icon');
         svg.setAttribute('aria-hidden', 'true');
         var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-        use.setAttribute('href', '/static/icons/lucide.svg?v=3#calendar');
+        use.setAttribute('href', '/static/icons/lucide.svg?v=4#calendar');
         svg.appendChild(use);
         return svg;
     }

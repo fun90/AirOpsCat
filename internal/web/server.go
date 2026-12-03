@@ -100,7 +100,7 @@ func New(db *sql.DB, a *auth.Service, field *crypto.Cipher) (*Server, error) {
 	s.Guard = guard.New(db)
 	s.deployQ = s.newDeployQueue()
 	s.initTasks()
-	base, err := template.New("").Funcs(funcs).ParseFS(assets.FS, "templates/layout.html", "templates/pager.html")
+	base, err := template.New("").Funcs(funcs).ParseFS(assets.FS, baseTemplates...)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func (s *Server) pageData(r *http.Request, title, nav string) map[string]any {
 	if page := adminPageURL(r.URL.RequestURI()); page != nil {
 		pageURL = page.String()
 	}
-	return map[string]any{
+	d := map[string]any{
 		"Query":   q.Encode(),
 		"Msg":     q.Get("msg"),
 		"Err":     q.Get("err"),
@@ -198,6 +198,15 @@ func (s *Server) pageData(r *http.Request, title, nav string) map[string]any {
 		// 导航栏据此提示后台部署进行中
 		"DeployActive": s.deployQ.activeJobs(),
 	}
+	// 自动部署关闭时，layout 统一提示待部署并提供「立即部署」；开启时由后台部署处理，不提示。
+	if !s.autoDeployOn(r.Context()) {
+		if ids, err := store.PendingDeployServers(r.Context(), s.DB); err == nil {
+			d["PendingDeploy"] = len(ids)
+		} else {
+			slog.Warn("读取待部署服务器失败", "err", err)
+		}
+	}
+	return d
 }
 
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
@@ -364,6 +373,9 @@ func recoverer(next http.Handler) http.Handler {
 	})
 }
 
+// baseTemplates 是每个页面共用的布局与公共片段。
+var baseTemplates = []string{"templates/layout.html", "templates/pager.html", "templates/components.html"}
+
 var pageNames = []string{"login", "intro", "dashboard", "servers", "server_idle", "server_form", "tags", "nodes", "node_form", "reality_sni", "accounts", "account_form", "account_bindings", "users", "user_form", "tasks", "route_rules", "route_rule_form", "transactions", "transaction_form", "renewals", "settings", "logs", "backups", "dns_providers", "dns_provider_form", "domains", "domain_form", "dns_records", "dns_record_form", "alerts", "monitor", "monitor_detail", "maintenance", "deploy_jobs"}
 
 // pageURL 用结构化参数生成完整地址，避免 html/template 把筛选分隔符编码进 q。
@@ -413,6 +425,11 @@ var funcs = template.FuncMap{
 		return m
 	},
 	"sub": func(a, b int) int { return a - b },
+	// list 把参数打包成切片，供模板 range 固定选项。
+	"list":       func(v ...any) []any { return v },
+	"act":        act,
+	"when":       when,
+	"rowActions": rowActions,
 	"seq": func(n int) []int {
 		r := make([]int, n)
 		for i := range r {

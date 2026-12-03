@@ -1,24 +1,18 @@
-{{define "actions"}}<a href="{{navURL "/admin/servers/idle" .PageURL}}" class="btn btn-outline-secondary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#server-off"></use></svg>下线建议</a><a href="{{navURL "/admin/servers/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>新增服务器</a>{{end}}
-{{define "placementCell"}}{{if .Placements}}<div class="dropdown d-inline-block"><button type="button" class="btn btn-link p-0 fw-normal small gap-1 text-nowrap justify-content-start{{if or .Unreachable .LandingUnreachable}} text-red{{end}}" style="min-height:0" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="查看 {{.Placements}} 个部署位状态" title="{{.Placements}} 个部署位"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#server"></use></svg>{{.Placements}}{{if or .Unreachable .LandingUnreachable}}<svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#alert-triangle"></use></svg>{{end}}{{if .Failover}}<svg class="coss-icon text-blue" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#current-location"></use></svg>{{end}}</button><div class="dropdown-menu p-2 small text-nowrap">{{if .Failover}}<div><svg class="coss-icon text-blue me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#current-location"></use></svg>已切走 {{.Failover}}/{{.Placements}} 个部署位</div>{{end}}{{if .Unreachable}}<div class="text-red"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#alert-triangle"></use></svg>{{.Unreachable}} 个部署位不可达</div>{{end}}{{if .LandingUnreachable}}<div class="text-red"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#alert-triangle"></use></svg>{{.LandingUnreachable}} 个落地不可达</div>{{end}}{{if not (or .Failover .Unreachable .LandingUnreachable)}}<div class="text-secondary">全部正常</div>{{end}}</div></div>{{else}}<span class="text-secondary" title="未部署"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#server-off"></use></svg></span>{{end}}{{end}}
+{{define "actions"}}<a href="{{navURL "/admin/servers/idle" .PageURL}}" class="btn btn-outline-secondary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#server-off"></use></svg>下线建议</a><a href="{{navURL "/admin/servers/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增服务器</a>{{end}}
+{{define "placementCell"}}{{if .Placements}}<div class="dropdown d-inline-block"><button type="button" class="btn btn-link p-0 fw-normal small gap-1 text-nowrap justify-content-start{{if or .Unreachable .LandingUnreachable}} text-red{{end}}" style="min-height:0" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="查看 {{.Placements}} 个部署位状态" title="{{.Placements}} 个部署位"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#server"></use></svg>{{.Placements}}{{if or .Unreachable .LandingUnreachable}}<svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#alert-triangle"></use></svg>{{end}}{{if .Failover}}<svg class="coss-icon text-blue" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#current-location"></use></svg>{{end}}</button><div class="dropdown-menu p-2 small text-nowrap">{{if .Failover}}<div><svg class="coss-icon text-blue me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#current-location"></use></svg>已切走 {{.Failover}}/{{.Placements}} 个部署位</div>{{end}}{{if .Unreachable}}<div class="text-red"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#alert-triangle"></use></svg>{{.Unreachable}} 个部署位不可达</div>{{end}}{{if .LandingUnreachable}}<div class="text-red"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#alert-triangle"></use></svg>{{.LandingUnreachable}} 个落地不可达</div>{{end}}{{if not (or .Failover .Unreachable .LandingUnreachable)}}<div class="text-secondary">全部正常</div>{{end}}</div></div>{{else}}<span class="text-secondary" title="未部署"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#server-off"></use></svg></span>{{end}}{{end}}
 {{define "usage"}}{{if .UsageText}}<div class="text-nowrap">{{.UsageText}}</div>{{if .UsagePct}}<div class="progress progress-sm mt-1" style="width:6rem"><div class="progress-bar{{if .UsageHigh}} bg-red{{end}}" style="width:{{.UsagePct}}%" role="progressbar" aria-label="本期流量用量" aria-valuenow="{{.UsagePct}}" aria-valuemin="0" aria-valuemax="100"></div></div>{{end}}{{else}}<span class="text-secondary">无</span>{{end}}{{end}}
 {{define "content"}}
 <div class="card sheet">
-    <div class="card-header">
-        <form method="get" class="d-flex align-items-center gap-2 w-100" style="max-width: 640px" onchange="this.requestSubmit()">
-            <input type="hidden" name="sort" value="{{.Sort}}">
-            <input type="hidden" name="dir" value="{{.Dir}}">
-            <select name="filter" class="form-select w-auto flex-shrink-0" aria-label="筛选">
-                <option value=""{{if not .Filter}} selected{{end}}>全部</option>
-                <option value="expiring"{{if eq .Filter "expiring"}} selected{{end}}>将到期</option>
-                <option value="abnormal"{{if eq .Filter "abnormal"}} selected{{end}}>异常</option>
-                <option value="external"{{if eq .Filter "external"}} selected{{end}}>外部</option>
-            </select>
-            <input type="search" name="q" value="{{.Q}}" class="form-control flex-fill min-w-0" placeholder="名称 / IP / 供应商 / 备注" aria-label="搜索">
-        </form>
-    </div>
+    <div class="card-header">{{template "statusTabs" .Tabs}}</div>
+    <div class="card-body border-bottom py-3"><form method="get" class="filter-bar" data-auto-submit>
+        {{if .Filter}}<input type="hidden" name="filter" value="{{.Filter}}">{{end}}
+        {{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}"><input type="hidden" name="dir" value="{{.Dir}}">{{end}}
+        <div class="filter-search"><input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="名称 / IP / 供应商 / 备注" aria-label="搜索"></div>
+        {{if or .Filter .Q}}{{template "filterClear" "/admin/servers"}}{{end}}
+    </form></div>
     <div class="table-responsive">
         <table class="table table-vcenter card-table">
-            <thead><tr><th>名称</th><th class="d-none d-md-table-cell">IP</th><th class="d-none d-md-table-cell">类型</th><th class="d-none d-md-table-cell"><a class="text-reset text-decoration-none" href="{{.SortExpire.URL}}" data-loading title="按到期日排序">到期日 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#{{.SortExpire.Icon}}"></use></svg></a></th><th class="d-none d-md-table-cell">本期流量</th><th class="d-none d-md-table-cell"><a class="text-reset text-decoration-none" href="{{.SortPlacements.URL}}" data-loading title="按部署位数排序">部署位 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#{{.SortPlacements.Icon}}"></use></svg></a></th><th class="w-1"></th></tr></thead>
+            <thead><tr><th>名称</th><th class="d-none d-md-table-cell">IP</th><th class="d-none d-md-table-cell">类型</th><th class="d-none d-md-table-cell"><a class="text-reset text-decoration-none" href="{{.SortExpire.URL}}" data-loading title="按到期日排序">到期日 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#{{.SortExpire.Icon}}"></use></svg></a></th><th class="d-none d-md-table-cell">本期流量</th><th class="d-none d-md-table-cell"><a class="text-reset text-decoration-none" href="{{.SortPlacements.URL}}" data-loading title="按部署位数排序">部署位 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#{{.SortPlacements.Icon}}"></use></svg></a></th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
             <tbody>
             {{range .List}}
             <tr>
@@ -41,26 +35,21 @@
                 <td class="d-none d-md-table-cell text-nowrap">{{if .ExpireDate}}<span class="{{.ExpireClass}}">{{.ExpireDate}}</span>{{if .ExpireNote}}<div class="small {{if .ExpireClass}}{{.ExpireClass}}{{else}}text-secondary{{end}}">{{.ExpireNote}}</div>{{end}}{{end}}</td>
                 <td class="d-none d-md-table-cell" style="min-width:7rem">{{template "usage" .}}</td>
                 <td class="d-none d-md-table-cell">{{template "placementCell" .}}</td>
-                <td class="text-nowrap">
-                  <div class="dropdown">
-                    <button class="btn btn-sm btn-ghost-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多操作" title="更多操作"><svg class="coss-icon d-md-none" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots-vertical"></use></svg><span class="d-none d-md-inline">更多<svg class="coss-icon ms-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#chevron-down"></use></svg></span></button>
-                    <div class="dropdown-menu dropdown-menu-end">
-                        <a class="dropdown-item" href="{{navURL (printf "/admin/servers/%d/edit" .ID) $.PageURL}}">编辑</a>
-                        {{if not .External}}<button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#calibrate-modal" data-calibrate data-id="{{.ID}}" data-name="{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}" data-unit="{{if eq .BandwidthUnit "GB"}}GB{{else}}GiB{{end}}">校准流量</button>{{end}}
-                        <form method="post" action="/admin/servers/{{.ID}}/ping"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="dropdown-item">测试连接</button></form>
-                        <a class="dropdown-item" href="/admin/servers/{{.ID}}/config" target="_blank" rel="noopener">配置预览</a>
-                        {{if not .External}}<a class="dropdown-item" href="{{navURL (printf "/admin/maintenance?server_id=%d" .ID) $.PageURL}}">初始化</a><form method="post" action="/admin/servers/{{.ID}}/reboot" data-confirm="将重启服务器「{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}」，重启期间该服务器上的节点将中断，确定？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="dropdown-item text-warning">重启</button></form>{{end}}
-                        {{if .Failover}}<form method="post" action="/admin/servers/{{.ID}}/failover" data-confirm="恢复后相关域名将切回该服务器，确定？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="on" value="0"><button class="dropdown-item">恢复流量</button></form>{{end}}
-                        {{if lt .Failover .Placements}}<form method="post" action="/admin/servers/{{.ID}}/failover" data-confirm="将把该服务器全部部署位的域名切到同节点其他部署位，确定？{{with .FailoverWarn}}&#10;&#10;{{.}}{{end}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="on" value="1"><button class="dropdown-item text-warning">切走流量</button></form>{{end}}
-                        <div class="dropdown-divider"></div>
-                        <form method="post" action="/admin/servers/{{.ID}}/clear-host-key" data-confirm="服务器重装后才需要清除主机密钥，确定？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="dropdown-item text-danger">清除主机密钥</button></form>
-                        <form method="post" action="/admin/servers/{{.ID}}/delete" data-confirm="确定删除该服务器？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="dropdown-item text-danger" type="submit">删除</button></form>
-                    </div>
-                  </div>
-                </td>
+                {{$name := .IP}}{{if .Name}}{{$name = .Name}}{{end}}
+                <td>{{template "rowActions" (rowActions $.CSRF
+                    (act "post" "测试连接" (printf "/admin/servers/%d/ping" .ID))
+                    (act "link" "配置预览" (printf "/admin/servers/%d/config" .ID) "Blank" true)
+                    (when (not .External) (act "modal" "校准流量" "#calibrate-modal" "Data" (dict "calibrate" "" "id" .ID "name" $name "unit" (or (and (eq .BandwidthUnit "GB") "GB") "GiB"))))
+                    (when (not .External) (act "link" "初始化" (navURL (printf "/admin/maintenance?server_id=%d" .ID) $.PageURL)))
+                    (when .Failover (act "post" "恢复流量" (printf "/admin/servers/%d/failover" .ID) "Fields" (dict "on" "0") "Confirm" "恢复后相关域名将切回该服务器，确定？"))
+                    (when (not .External) (act "post" "重启" (printf "/admin/servers/%d/reboot" .ID) "Tone" "warn" "Confirm" (printf "将重启服务器「%s」，重启期间该服务器上的节点将中断，确定？" $name)))
+                    (when (lt .Failover .Placements) (act "post" "切走流量" (printf "/admin/servers/%d/failover" .ID) "Tone" "warn" "Fields" (dict "on" "1") "Confirm" (printf "将把该服务器全部部署位的域名切到同节点其他部署位，确定？%s" (or (and .FailoverWarn (printf "\n\n%s" .FailoverWarn)) ""))))
+                    (act "post" "清除主机密钥" (printf "/admin/servers/%d/clear-host-key" .ID) "Tone" "danger" "Confirm" "服务器重装后才需要清除主机密钥，确定？")
+                    (act "post" "删除" (printf "/admin/servers/%d/delete" .ID) "Tone" "danger" "Confirm" (printf "确定删除服务器「%s」？" $name))
+                )}}</td>
             </tr>
             {{else}}
-            <tr><td colspan="7" class="text-center text-secondary py-4">暂无服务器</td></tr>
+            {{template "emptyRow" (dict "Cols" 7 "Label" "服务器" "Filtered" (or .Filter .Q) "Clear" "/admin/servers")}}
             {{end}}
             </tbody>
         </table>

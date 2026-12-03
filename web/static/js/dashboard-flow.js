@@ -52,7 +52,7 @@
   }
 
   function metricIcon(id) {
-    return `<svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#${id}"></use></svg>`;
+    return `<svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#${id}"></use></svg>`;
   }
 
   function truncText(str, max) {

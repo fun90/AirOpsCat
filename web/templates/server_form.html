@@ -1,4 +1,4 @@
-{{define "actions"}}<a href="{{.EditReturn}}" class="btn btn-outline-secondary">返回</a>{{end}}
+{{define "back"}}{{template "backLink" .EditReturn}}{{end}}
 {{define "content"}}
 {{with .Form}}
 {{if .ID}}
@@ -6,7 +6,7 @@
     <div class="card-body srv-hero-head">
         <div class="srv-hero-meta">
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <h2 class="srv-hero-title text-break">{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}</h2>
+                <h2 class="edit-hero-title text-break">{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}</h2>
                 {{if eq .ServerType "1"}}<span class="badge bg-purple-lt">落地</span>{{else}}<span class="badge bg-blue-lt">代理</span>{{end}}
                 {{if .Region}}<span class="badge bg-secondary-lt">{{.Region}}</span>{{end}}
                 {{if .Disabled}}<span class="badge bg-secondary-lt">已禁用</span>{{end}}
@@ -16,54 +16,52 @@
             {{if .IP}}
             <div class="d-flex flex-wrap align-items-center gap-1 mt-1 small text-secondary">
                 <span class="font-monospace text-break">{{.IP}}</span>
-                <button type="button" class="btn btn-sm btn-ghost-secondary p-0" data-copy="{{.IP}}" title="复制 IP" aria-label="复制 IP"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg></button>
+                <button type="button" class="btn btn-sm btn-ghost-secondary p-0" data-copy="{{.IP}}" title="复制 IP" aria-label="复制 IP"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#copy"></use></svg></button>
                 {{if .Supplier}}{{if and .SupplierURL (not $.Errors.supplier_url)}}<a href="{{.SupplierURL}}" target="_blank" rel="noopener noreferrer" class="text-secondary text-break">{{.Supplier}}</a>{{else}}<span class="text-break">{{.Supplier}}</span>{{end}}{{end}}
             </div>
             {{end}}
         </div>
         <div class="srv-hero-actions">
-            <form method="post" action="/admin/servers/{{.ID}}/ping"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="edit"><button class="btn btn-sm text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plug-connected"></use></svg>测试连接</button></form>
-            <a class="btn btn-sm text-nowrap d-none d-md-inline-flex" href="/admin/servers/{{.ID}}/config" target="_blank" rel="noopener"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#file-code"></use></svg>配置预览</a>
-            {{if not .External}}<a class="btn btn-sm text-nowrap d-none d-md-inline-flex" href="{{navURL (printf "/admin/maintenance?server_id=%d" .ID) $.PageURL}}"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#terminal"></use></svg>维护脚本</a>{{end}}
-            {{if and (not .External) (not .Disabled)}}<a class="btn btn-sm text-nowrap d-none d-md-inline-flex" href="{{navURL (printf "/admin/monitor/%d" .ID) $.PageURL}}"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#activity"></use></svg>监控</a>{{end}}
+            <form method="post" action="/admin/servers/{{.ID}}/ping"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="edit"><button class="btn btn-sm text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plug-connected"></use></svg>测试连接</button></form>
+            <a class="btn btn-sm text-nowrap d-none d-md-inline-flex" href="/admin/servers/{{.ID}}/config" target="_blank" rel="noopener"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#file-code"></use></svg>配置预览</a>
+            {{if not .External}}<a class="btn btn-sm text-nowrap d-none d-md-inline-flex" href="{{navURL (printf "/admin/maintenance?server_id=%d" .ID) $.PageURL}}"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#terminal"></use></svg>维护脚本</a>{{end}}
+            {{if and (not .External) (not .Disabled)}}<a class="btn btn-sm text-nowrap d-none d-md-inline-flex" href="{{navURL (printf "/admin/monitor/%d" .ID) $.PageURL}}"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#activity"></use></svg>监控</a>{{end}}
             <div class="dropdown">
                 <button type="button" class="btn btn-sm dropdown-toggle text-nowrap" data-bs-toggle="dropdown" aria-expanded="false">更多</button>
                 <div class="dropdown-menu dropdown-menu-end">
-                    <a class="dropdown-item d-md-none" href="/admin/servers/{{.ID}}/config" target="_blank" rel="noopener"><svg class="coss-icon me-2" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#file-code"></use></svg>配置预览</a>
-                    {{if not .External}}<a class="dropdown-item d-md-none" href="{{navURL (printf "/admin/maintenance?server_id=%d" .ID) $.PageURL}}"><svg class="coss-icon me-2" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#terminal"></use></svg>维护脚本</a>{{end}}
-                    {{if and (not .External) (not .Disabled)}}<a class="dropdown-item d-md-none" href="{{navURL (printf "/admin/monitor/%d" .ID) $.PageURL}}"><svg class="coss-icon me-2" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#activity"></use></svg>监控</a>{{end}}
+                    <a class="dropdown-item d-md-none" href="/admin/servers/{{.ID}}/config" target="_blank" rel="noopener"><svg class="coss-icon me-2" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#file-code"></use></svg>配置预览</a>
+                    {{if not .External}}<a class="dropdown-item d-md-none" href="{{navURL (printf "/admin/maintenance?server_id=%d" .ID) $.PageURL}}"><svg class="coss-icon me-2" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#terminal"></use></svg>维护脚本</a>{{end}}
+                    {{if and (not .External) (not .Disabled)}}<a class="dropdown-item d-md-none" href="{{navURL (printf "/admin/monitor/%d" .ID) $.PageURL}}"><svg class="coss-icon me-2" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#activity"></use></svg>监控</a>{{end}}
                     <div class="dropdown-divider d-md-none"></div>
                     {{if not .External}}<button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#calibrate-modal" data-calibrate data-id="{{.ID}}" data-name="{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}" data-unit="{{if eq .BandwidthUnit "GB"}}GB{{else}}GiB{{end}}">校准流量</button>{{end}}
                     {{if $.FailoverCount}}<form method="post" action="/admin/servers/{{.ID}}/failover" data-confirm="恢复后相关域名将切回该服务器，确定？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="edit"><input type="hidden" name="on" value="0"><button class="dropdown-item">恢复流量</button></form>{{end}}
                     {{if lt $.FailoverCount $.PlacementCount}}<form method="post" action="/admin/servers/{{.ID}}/failover" data-confirm="将把该服务器全部部署位的域名切到同节点其他部署位，确定？{{with $.FailoverWarn}}&#10;&#10;{{.}}{{end}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="edit"><input type="hidden" name="on" value="1"><button class="dropdown-item text-warning">切走流量</button></form>{{end}}
                     {{if not .External}}<form method="post" action="/admin/servers/{{.ID}}/reboot" data-confirm="将重启服务器「{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}」，重启期间该服务器上的节点将中断，确定？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="edit"><button class="dropdown-item text-warning">重启</button></form>{{end}}
-                    {{if or (not .External) $.FailoverCount (lt $.FailoverCount $.PlacementCount)}}<div class="dropdown-divider"></div>{{end}}
-                    <form method="post" action="/admin/servers/{{.ID}}/clear-host-key" data-confirm="服务器重装后才需要清除主机密钥，确定？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="edit"><button class="dropdown-item text-danger">清除主机密钥</button></form>
                 </div>
             </div>
         </div>
     </div>
 </div>
 {{end}}
-<div class="srv-layout{{if .ID}} srv-layout-edit{{end}}">
-    <div class="srv-main">
+<div class="edit-layout{{if .ID}} edit-layout-split{{end}}">
+    <div class="edit-main">
         <form method="post" action="{{if .ID}}/admin/servers/{{.ID}}{{else}}/admin/servers{{end}}" class="card" autocomplete="off">
             <input type="hidden" name="csrf" value="{{$.CSRF}}">
             {{template "editReturnField" $}}
             <div class="card-body">
-                <section class="srv-section">
-                    <div class="subheader srv-section-title">基本信息</div>
-                    <div class="srv-grid">
-                        <div class="srv-span-md-half">
+                <section class="edit-section">
+                    <div class="subheader edit-section-title">基本信息</div>
+                    <div class="edit-grid">
+                        <div class="edit-span-half">
                             <label class="form-label" for="name">名称</label>
                             <input class="form-control" id="name" name="name" value="{{.Name}}">
                         </div>
-                        <div class="srv-span-md-half">
+                        <div class="edit-span-half">
                             <label class="form-label required" for="ip">IP</label>
                             <input class="form-control font-monospace{{if $.Errors.ip}} is-invalid{{end}}" id="ip" name="ip" value="{{.IP}}" required>
                             <div class="invalid-feedback">{{$.Errors.ip}}</div>
                         </div>
-                        <div class="srv-span-1">
+                        <div class="edit-span-1">
                             <label class="form-label" for="server_type">类型</label>
                             <select class="form-select{{if $.Errors.server_type}} is-invalid{{end}}" id="server_type" name="server_type">
                                 <option value="0"{{if eq .ServerType "0"}} selected{{end}}>代理服务器</option>
@@ -71,56 +69,56 @@
                             </select>
                             <div class="invalid-feedback">{{$.Errors.server_type}}</div>
                         </div>
-                        <div class="srv-span-1">
+                        <div class="edit-span-1">
                             <label class="form-label" for="region">地区</label>
                             <input class="form-control" id="region" name="region" value="{{.Region}}" list="regions">
                             <datalist id="regions">{{range $.Regions}}<option value="{{.}}">{{end}}</datalist>
                         </div>
-                        <div class="srv-span-2">
+                        <div class="edit-span-full">
                             <label class="form-label" for="remark">备注</label>
                             <input class="form-control" id="remark" name="remark" value="{{.Remark}}">
                         </div>
-                        <div class="srv-span-2 srv-switches">
+                        <div class="edit-span-full srv-switches">
                             <label class="form-check form-switch srv-switch-item"><input type="checkbox" class="form-check-input" name="disabled" value="1"{{if .Disabled}} checked{{end}}><span class="form-check-label">禁用（不参与部署）</span></label>
                             <label class="form-check form-switch srv-switch-item"><input type="checkbox" class="form-check-input" name="external_server" value="1"{{if .External}} checked{{end}}><span class="form-check-label">外部服务器（不部署节点）</span></label>
                         </div>
                     </div>
                 </section>
 
-                <section class="srv-section">
-                    <div class="subheader srv-section-title">SSH 连接</div>
-                    <div class="srv-grid">
-                        <div class="srv-span-qtr">
+                <section class="edit-section">
+                    <div class="subheader edit-section-title">SSH 连接</div>
+                    <div class="edit-grid">
+                        <div class="edit-span-qtr">
                             <label class="form-label" for="ssh_port">SSH 端口</label>
                             <input type="number" class="form-control{{if $.Errors.ssh_port}} is-invalid{{end}}" id="ssh_port" name="ssh_port" value="{{.SSHPort}}">
                             <div class="invalid-feedback">{{$.Errors.ssh_port}}</div>
                         </div>
-                        <div class="srv-span-qtr">
+                        <div class="edit-span-qtr">
                             <label class="form-label" for="username">SSH 用户</label>
                             <input class="form-control" id="username" name="username" value="{{.Username}}">
                         </div>
-                        <div class="srv-span-md-half">
+                        <div class="edit-span-half">
                             <label class="form-label" for="auth_type">认证方式</label>
                             <select class="form-select" id="auth_type" name="auth_type">
                                 <option value="PASSWORD"{{if eq .AuthType "PASSWORD"}} selected{{end}}>密码</option>
                                 <option value="KEY"{{if eq .AuthType "KEY"}} selected{{end}}>私钥</option>
                             </select>
                         </div>
-                        <div class="srv-span-2">
+                        <div class="edit-span-full">
                             <label class="form-label" for="auth">SSH 密码 / 私钥</label>
                             <textarea class="form-control font-monospace" id="auth" name="auth" rows="3" placeholder="{{if .HasAuth}}已保存，留空表示不修改{{else}}未保存{{end}}" autocomplete="off"></textarea>
                         </div>
                     </div>
                 </section>
 
-                <section class="srv-section">
-                    <div class="subheader srv-section-title">供应商与计费</div>
-                    <div class="srv-grid">
-                        <div class="srv-span-md-third">
+                <section class="edit-section">
+                    <div class="subheader edit-section-title">供应商与计费</div>
+                    <div class="edit-grid">
+                        <div class="edit-span-third">
                             <label class="form-label" for="supplier">供应商</label>
                             <input class="form-control" id="supplier" name="supplier" value="{{.Supplier}}">
                         </div>
-                        <div class="srv-span-two-thirds">
+                        <div class="edit-span-two-thirds">
                             <label class="form-label" for="supplier_url">供应商网址（可选）</label>
                             <div class="input-group has-validation">
                                 <input type="url" class="form-control{{if $.Errors.supplier_url}} is-invalid{{end}}" id="supplier_url" name="supplier_url" value="{{.SupplierURL}}" placeholder="https://example.com" maxlength="2048">
@@ -128,12 +126,12 @@
                                 <div class="invalid-feedback">{{$.Errors.supplier_url}}</div>
                             </div>
                         </div>
-                        <div class="srv-span-md-half">
+                        <div class="edit-span-half">
                             <label class="form-label" for="expire_date">到期日</label>
                             <input type="date" class="form-control{{if $.Errors.expire_date}} is-invalid{{end}}" id="expire_date" name="expire_date" value="{{.ExpireDate}}">
                             <div class="invalid-feedback">{{$.Errors.expire_date}}</div>
                         </div>
-                        <div class="srv-span-md-half">
+                        <div class="edit-span-half">
                             <label class="form-label" for="price">价格（元）</label>
                             <div class="input-group has-validation">
                                 <input class="form-control{{if $.Errors.price}} is-invalid{{end}}" id="price" name="price" value="{{.Price}}" inputmode="decimal">
@@ -147,10 +145,10 @@
                     </div>
                 </section>
 
-                <section class="srv-section">
-                    <div class="subheader srv-section-title">流量与规格</div>
-                    <div class="srv-grid">
-                        <div class="srv-span-md-half">
+                <section class="edit-section">
+                    <div class="subheader edit-section-title">流量与规格</div>
+                    <div class="edit-grid">
+                        <div class="edit-span-half">
                             <label class="form-label" for="bandwidth">月流量</label>
                             <div class="input-group has-validation">
                                 <input class="form-control{{if $.Errors.bandwidth}} is-invalid{{end}}" id="bandwidth" name="bandwidth" value="{{.Bandwidth}}" inputmode="numeric" aria-describedby="bandwidth_unit_hint">
@@ -162,7 +160,7 @@
                             </div>
                             <div class="form-hint" id="bandwidth_unit_hint">GB=10⁹ 字节，GiB=2³⁰ 字节，与服务商面板一致</div>
                         </div>
-                        <div class="srv-span-md-half">
+                        <div class="edit-span-half">
                             <label class="form-label" for="bandwidth_day">流量重置日（每月）</label>
                             <div class="input-group has-validation">
                                 <input type="number" min="1" max="31" class="form-control{{if $.Errors.bandwidth_day}} is-invalid{{end}}" id="bandwidth_day" name="bandwidth_day" value="{{.BandwidthDay}}" inputmode="numeric" aria-describedby="bandwidth_day_hint">
@@ -171,12 +169,12 @@
                             </div>
                             <div class="form-hint" id="bandwidth_day_hint">当月无该日时取最后一天；留空按 1 日</div>
                         </div>
-                        <div class="srv-span-1">
+                        <div class="edit-span-1">
                             <label class="form-label" for="multiple">流量倍率</label>
                             <input class="form-control{{if $.Errors.multiple}} is-invalid{{end}}" id="multiple" name="multiple" value="{{.Multiple}}" inputmode="decimal">
                             <div class="invalid-feedback">{{$.Errors.multiple}}</div>
                         </div>
-                        <div class="srv-span-1">
+                        <div class="edit-span-1">
                             <label class="form-label" for="cpu_cores">CPU 核数</label>
                             <input class="form-control{{if $.Errors.cpu_cores}} is-invalid{{end}}" id="cpu_cores" name="cpu_cores" value="{{.CPUCores}}" inputmode="numeric">
                             <div class="invalid-feedback">{{$.Errors.cpu_cores}}</div>
@@ -184,20 +182,16 @@
                     </div>
                 </section>
             </div>
-            <div class="card-footer srv-form-footer">
-                <a href="{{$.EditReturn}}" class="btn btn-link srv-btn-cancel">取消</a>
-                <button type="submit" class="btn">保存</button>
-                <button type="submit" class="btn btn-primary" name="test" value="1">保存并测试</button>
-            </div>
+            {{template "formActions" (dict "Back" $.EditReturn "New" (not .ID) "Extra" (dict "Label" "保存并测试" "Name" "test" "Value" "1"))}}
         </form>
     </div>
 
     {{if .ID}}
-    <aside class="srv-side">
+    <aside class="edit-side">
         <div class="card">
             <div class="card-header">
                 <h2 class="card-title">部署位{{if $.Placements}}<span class="badge bg-secondary-lt ms-2">{{len $.Placements}}</span>{{end}}</h2>
-                {{if $.Placements}}<form class="ms-auto" method="post" action="/admin/servers/{{$.Form.ID}}/deploy" data-confirm="将按当前配置整机重新部署并重启 sing-box，确定？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-primary text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg>部署本服务器</button></form>{{end}}
+                {{if $.Placements}}<form class="ms-auto" method="post" action="/admin/servers/{{$.Form.ID}}/deploy" data-confirm="将按当前配置整机重新部署并重启 sing-box，确定？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-primary text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#rocket"></use></svg>部署本服务器</button></form>{{end}}
             </div>
             <div class="list-group list-group-flush">
                 {{range $.Placements}}
@@ -205,7 +199,7 @@
                     <div class="srv-item-info">
                         <div class="srv-item-head">
                             <a href="{{navURL (printf "/admin/nodes/%d/edit" .NodeID) $.PageURL}}" class="fw-medium text-break">{{.NodeName}}</a>
-                            {{if eq .Deployed 0}}<span class="badge bg-yellow-lt">待部署</span>{{else if eq .Deployed 1}}<span class="badge bg-green-lt">已部署</span>{{else}}<span class="badge bg-red-lt">待删除</span>{{end}}
+                            {{if eq .Deployed 0}}<span class="badge bg-yellow-lt">待部署</span>{{else if eq .Deployed 1}}{{else}}<span class="badge bg-red-lt">待删除</span>{{end}}
                             {{if .Failover}}<span class="badge bg-orange-lt">已切走</span>{{end}}
                         </div>
                         <div class="srv-item-meta mt-1">
@@ -227,19 +221,19 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><h2 class="card-title">迁移与报废</h2></div>
+            <div class="card-header"><h2 class="card-title">迁移</h2></div>
             <div class="list-group list-group-flush">
                 {{range $.MigrationTargets}}
                 <div class="list-group-item srv-item srv-item-row">
                     <div class="srv-item-info">
                         <div class="srv-item-head">
-                            <span class="text-break"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#route"></use></svg>迁移到 <a href="{{navURL (printf "/admin/servers/%d/edit" .ID) $.PageURL}}"><strong>{{.Name}}</strong></a></span>
-                            {{if .Pending}}<span class="badge bg-yellow-lt">{{.Pending}} 个待部署</span>{{else}}<span class="badge bg-green-lt">已部署</span>{{end}}
+                            <span class="text-break"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#route"></use></svg>迁移到 <a href="{{navURL (printf "/admin/servers/%d/edit" .ID) $.PageURL}}"><strong>{{.Name}}</strong></a></span>
+                            {{if .Pending}}<span class="badge bg-yellow-lt">{{.Pending}} 个待部署</span>{{end}}
                         </div>
                         <div class="text-secondary small font-monospace mt-1 text-break">{{.IP}}</div>
                     </div>
                     <div class="srv-item-actions">
-                        {{if .Pending}}<form method="post" action="/admin/servers/{{.ID}}/deploy" data-confirm="请部署目标服务器：将按当前配置整机重新部署 {{.Name}} 并重启 sing-box，确定？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-primary text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg>部署目标服务器</button></form>{{end}}
+                        {{if .Pending}}<form method="post" action="/admin/servers/{{.ID}}/deploy" data-confirm="请部署目标服务器：将按当前配置整机重新部署 {{.Name}} 并重启 sing-box，确定？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-primary text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#rocket"></use></svg>部署目标服务器</button></form>{{end}}
                         <form method="post" action="/admin/servers/{{$.Form.ID}}/migrate-finish" data-confirm="本服务器部署位的访问域名、DNS 记录与订阅定制将转移到 {{.Name}}，本服务器部署位标记待删除，确定完成迁移？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-outline-primary text-nowrap" name="target" value="{{.ID}}"{{if .Pending}} disabled{{end}}>完成迁移</button></form>
                         <form method="post" action="/admin/servers/{{$.Form.ID}}/migrate-cancel" data-confirm="将移除本次迁移新增的目标部署位；已部署过的目标部署位将标记待删除并等待部署，确定取消迁移？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-outline-danger text-nowrap" name="target" value="{{.ID}}">取消迁移</button></form>
                     </div>
@@ -255,11 +249,6 @@
                     </div>
                 </form>
                 {{end}}
-                <form class="list-group-item srv-danger-zone srv-retire-row" method="post" action="/admin/servers/{{$.Form.ID}}/retire" data-confirm="报废将直接删除本服务器的全部部署位：不会连接服务器，远端 sing-box 配置不会清理；绑定的域名转移到同节点其他部署位。确定报废？" data-confirm-danger>
-                    <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                    <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="delete_server" value="1"><span class="form-check-label">同时删除服务器</span></label>
-                    <button class="btn btn-sm btn-outline-danger text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#trash"></use></svg>报废并强制移除</button>
-                </form>
             </div>
         </div>
 
@@ -273,6 +262,17 @@
             </div>
         </div>
         {{end}}
+        <div class="card danger-card">
+            <div class="card-header"><h2 class="card-title text-danger">危险操作</h2></div>
+            <div class="card-body">
+                {{template "dangerRow" (dict "A" (act "post" "清除主机密钥" (printf "/admin/servers/%d/clear-host-key" .ID) "Tone" "danger" "Fields" (dict "from" "edit") "Confirm" "服务器重装后才需要清除主机密钥，确定？") "Hint" "服务器重装后，下次连接重新信任新的主机密钥。" "CSRF" $.CSRF)}}
+                <form class="danger-row" method="post" action="/admin/servers/{{.ID}}/retire" data-confirm="报废将直接删除本服务器的全部部署位：不会连接服务器，远端 sing-box 配置不会清理；绑定的域名转移到同节点其他部署位。确定报废？" data-confirm-danger>
+                    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                    <div><div class="fw-medium">报废并强制移除</div><div class="form-hint mt-0">删除全部部署位，不连接服务器。</div><label class="form-check mb-0 mt-2"><input type="checkbox" class="form-check-input" name="delete_server" value="1"><span class="form-check-label">同时删除服务器</span></label></div>
+                    <button class="btn btn-sm btn-outline-danger text-nowrap">报废</button>
+                </form>
+            </div>
+        </div>
     </aside>
     {{end}}
 </div>

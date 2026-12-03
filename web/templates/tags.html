@@ -1,48 +1,33 @@
+{{define "actions"}}{{if .Tag.ID}}<a href="?new=1" class="btn btn-primary">{{else}}<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#tagModal">{{end}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增标签{{if .Tag.ID}}</a>{{else}}</button>{{end}}{{end}}
 {{define "content"}}
-<div class="row g-3">
-    <div class="col-lg-4">
-        <form method="post" action="/admin/tags{{if .Tag.ID}}/{{.Tag.ID}}{{end}}" class="card">
-            <input type="hidden" name="csrf" value="{{.CSRF}}">
-            {{template "editReturnField" .}}
-            <div class="card-header"><h2 class="card-title">{{if .Tag.ID}}修改标签{{else}}新增标签{{end}}</h2></div>
-            <div class="card-body">
-                <div class="mb-3"><label class="form-label required" for="name">名称</label><input class="form-control" id="name" name="name" value="{{.Tag.Name}}" required maxlength="64"></div>
-                <div class="mb-3"><label class="form-label" for="description">说明</label><input class="form-control" id="description" name="description" value="{{.Tag.Description}}"></div>
-                <div class="mb-3"><label class="form-label" for="color">颜色</label><input type="color" class="form-control form-control-color" id="color" name="color" value="{{.Tag.Color}}"></div>
-            </div>
-            <div class="card-footer text-end">{{if .Tag.ID}}<a href="{{.EditReturn}}" class="btn btn-link">取消</a><button class="btn btn-primary" type="submit">保存</button>{{else}}<button class="btn btn-primary" type="submit">添加</button>{{end}}</div>
-        </form>
+<div class="card sheet">
+    <div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "名称 / 说明" "Clear" "/admin/tags")}}</div>
+    <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+            <thead><tr><th>标签</th><th class="d-none d-md-table-cell">说明</th><th>账户</th><th>节点</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
+            <tbody>
+            {{range .List}}{{$color := "#6c757d"}}{{if .Color}}{{$color = .Color}}{{end}}
+            <tr>
+                <td><a href="?edit={{.ID}}{{if $.Q}}&q={{$.Q}}{{end}}{{if gt $.Page 1}}&page={{$.Page}}{{end}}" class="badge text-reset text-decoration-none" style="background-color: color-mix(in srgb, {{$color}} 22%, transparent)" title="编辑标签"><span class="status-dot flex-shrink-0" style="background-color: {{$color}}"></span>{{.Name}}</a>{{if .Description}}<div class="d-md-none text-secondary small mt-1">{{.Description}}</div>{{end}}</td>
+                <td class="d-none d-md-table-cell">{{.Description}}</td><td>{{.Accounts}}</td><td>{{.Nodes}}</td>
+                <td>{{template "rowActions" (rowActions $.CSRF
+                    (act "post" "删除" (printf "/admin/tags/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Fields" (dict "back" $.EditReturn) "Confirm" (printf "确定删除标签「%s」？" .Name))
+                )}}</td>
+            </tr>
+            {{else}}{{template "emptyRow" (dict "Cols" 5 "Label" "标签" "Filtered" .Q "Clear" "/admin/tags")}}{{end}}
+            </tbody>
+        </table>
     </div>
-    <div class="col-lg-8">
-        <div class="card sheet">
-            <div class="card-header">
-                <form method="get" class="d-flex gap-2 w-100" style="max-width: 360px">
-                    <input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="名称 / 说明" aria-label="搜索">
-                    <button class="btn btn-outline-secondary" type="submit">搜索</button>
-                </form>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-vcenter card-table">
-                    <thead><tr><th>标签</th><th class="d-none d-md-table-cell">说明</th><th>账户</th><th>节点</th><th class="w-1"></th></tr></thead>
-                    <tbody>
-                    {{range .List}}
-                    <tr>
-                        <td><a href="?edit={{.ID}}{{if $.Q}}&q={{$.Q}}{{end}}{{if gt $.Page 1}}&page={{$.Page}}{{end}}" class="badge text-reset text-decoration-none" style="background-color: color-mix(in srgb, {{if .Color}}{{.Color}}{{else}}#6c757d{{end}} 22%, transparent)" title="修改标签"><span class="status-dot flex-shrink-0" style="background-color: {{if .Color}}{{.Color}}{{else}}#6c757d{{end}}"></span>{{.Name}}</a></td>
-                        <td class="d-none d-md-table-cell">{{.Description}}</td><td>{{.Accounts}}</td><td>{{.Nodes}}</td>
-                        <td class="text-nowrap">
-                            <div class="d-none d-md-flex gap-1">
-                            <form method="post" action="/admin/tags/{{.ID}}/delete" data-confirm="确定删除该标签？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}">{{template "editReturnField" $}}<button class="btn btn-sm btn-outline-danger" type="submit">删除</button></form>
-                            </div>
-                            <div class="dropdown d-md-none"><button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多操作" title="更多操作"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots-vertical"></use></svg></button><div class="dropdown-menu dropdown-menu-end">
-                            <form method="post" action="/admin/tags/{{.ID}}/delete" data-confirm="确定删除该标签？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}">{{template "editReturnField" $}}<button class="dropdown-item text-danger" type="submit">删除</button></form></div></div>
-                        </td>
-                    </tr>
-                    {{else}}<tr><td colspan="5" class="text-center text-secondary py-4">暂无标签</td></tr>{{end}}
-                    </tbody>
-                </table>
-            </div>
-            <div class="card-footer d-flex">{{template "pager" .}}</div>
-        </div>
-    </div>
+    {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}
 </div>
+<div class="modal fade" id="tagModal" tabindex="-1" aria-labelledby="tagModalTitle" aria-hidden="true" data-form-modal{{if or .Tag.ID .New}} data-form-open{{end}}><div class="modal-dialog modal-dialog-centered"><form method="post" action="/admin/tags{{if .Tag.ID}}/{{.Tag.ID}}{{end}}" class="modal-content">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">{{template "editReturnField" .}}
+    <div class="modal-header"><h2 class="modal-title" id="tagModalTitle">{{if .Tag.ID}}编辑标签{{else}}新增标签{{end}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+    <div class="modal-body">
+        <div class="mb-3"><label class="form-label required" for="name">名称</label><input class="form-control" id="name" name="name" value="{{.Tag.Name}}" required maxlength="64" autocomplete="off"></div>
+        <div class="mb-3"><label class="form-label" for="description">说明</label><input class="form-control" id="description" name="description" value="{{.Tag.Description}}" autocomplete="off"></div>
+        <div><label class="form-label" for="color">颜色</label><input type="color" class="form-control form-control-color" id="color" name="color" value="{{.Tag.Color}}"></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-link" data-bs-dismiss="modal">取消</button><button class="btn btn-primary" type="submit">{{if .Tag.ID}}保存{{else}}创建{{end}}</button></div>
+</form></div></div>
 {{end}}

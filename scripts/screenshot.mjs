@@ -2,6 +2,7 @@
 // 单页用法：node scripts/screenshot.mjs <路径或 URL> [宽度=390] [输出=/tmp/airopscat-shot.png]
 // 批量用法：node scripts/screenshot.mjs --check [--width=390] [--out-dir=目录] <路径1> [路径2 ...]
 //           node scripts/screenshot.mjs --mobile-all [--width=390] [--out-dir=目录]
+//           node scripts/screenshot.mjs --all [--width=390] [--out-dir=目录]   全部控制台页面：列表、新建页，以及各列表第一条记录的编辑页
 // 有横向溢出时退出码为 1；截图含生产数据，看完即删，不要贴进回复。CHROME_BIN 可指定 Chromium 路径。
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -25,6 +26,20 @@ const MOBILE_ALL_PATHS = [
   '/admin/settings',
 ];
 
+// --all 额外覆盖的列表与新建页；编辑页从列表里取第一条记录的编辑链接。
+const ALL_EXTRA_PATHS = [
+  '/admin/domains', '/admin/dns-providers', '/admin/routes', '/admin/reality-sni', '/admin/tags', '/admin/monitor', '/admin/backups',
+  '/admin/servers/new', '/admin/nodes/new', '/admin/accounts/new', '/admin/users/new', '/admin/domains/new', '/admin/dns-providers/new',
+  '/admin/routes/new', '/admin/transactions/new', '/admin/tags?new=1', '/admin/reality-sni?new=1',
+];
+const EDIT_SOURCES = {
+  '/admin/servers': /\/admin\/servers\/\d+\/edit/, '/admin/nodes': /\/admin\/nodes\/\d+\/edit/, '/admin/accounts': /\/admin\/accounts\/\d+\/edit/,
+  '/admin/users': /\/admin\/users\/\d+\/edit/, '/admin/domains': /\/admin\/domains\/\d+\/(?:edit|records)/, '/admin/dns-providers': /\/admin\/dns-providers\/\d+\/edit/,
+  '/admin/routes': /\/admin\/routes\/\d+\/edit/, '/admin/transactions': /\/admin\/transactions\/\d+\/edit/, '/admin/monitor': /\/admin\/monitor\/\d+/,
+  '/admin/accounts ': /\/admin\/accounts\/\d+\/bindings/,
+};
+let allMode = false;
+
 const argv = process.argv.slice(2);
 let batchMode = false;
 let width = 390;
@@ -35,6 +50,7 @@ const targets = [];
 for (const arg of argv) {
   if (arg === '--check') { batchMode = true; continue; }
   if (arg === '--mobile-all') { batchMode = true; targets.push(...MOBILE_ALL_PATHS); continue; }
+  if (arg === '--all') { batchMode = true; allMode = true; targets.push(...MOBILE_ALL_PATHS, ...ALL_EXTRA_PATHS); continue; }
   if (arg.startsWith('--width=')) { width = +arg.slice(8); continue; }
   if (arg.startsWith('--out-dir=')) { outDir = arg.slice(10); continue; }
   targets.push(arg);
@@ -57,6 +73,16 @@ if (!batchMode) {
 if (outDir) mkdirSync(outDir, { recursive: true });
 
 const token = readFileSync(join(process.env.AIROPSCAT_LOCAL_DIR || join(homedir(), '.airopscat-local'), 'token'), 'utf8').trim();
+if (allMode) {
+  // 取各列表第一条记录的详情 / 编辑地址；列表为空时跳过并提示。
+  for (const [list, pattern] of Object.entries(EDIT_SOURCES)) {
+    const res = await fetch(new URL(list.trim(), 'http://127.0.0.1:8080'), { headers: { Cookie: `airopscat_session=${token}` }, redirect: 'manual' });
+    const found = res.ok ? (await res.text()).match(pattern) : null;
+    if (found) targets.push(found[0]);
+    else console.error(`--all：${list.trim()} 没有可用记录，跳过 ${pattern.source}`);
+  }
+}
+
 const chromeBin = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const profile = mkdtempSync(join(tmpdir(), 'airopscat-shot-'));
 const chrome = spawn(chromeBin, ['--headless=new', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });

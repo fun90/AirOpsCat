@@ -8,7 +8,7 @@ document.addEventListener('click', function (e) {
     var use = icon && icon.querySelector('use');
     if (!use) { return; }
     var oldHref = use.getAttribute('href');
-    use.setAttribute('href', '/static/icons/lucide.svg?v=3#check');
+    use.setAttribute('href', '/static/icons/lucide.svg?v=4#check');
     icon.classList.add('text-success');
     setTimeout(function () { use.setAttribute('href', oldHref); icon.classList.remove('text-success'); }, 1200);
   }

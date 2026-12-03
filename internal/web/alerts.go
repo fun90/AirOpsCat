@@ -329,7 +329,17 @@ func (s *Server) alertList(w http.ResponseWriter, r *http.Request) {
 		v.AccountLink = a.ResourceType == "account" && (a.Type == alertConnection || a.Type == alertQuota)
 		views[i] = v
 	}
+	defs, err := countTabs([]tabDef{{"全部", "", false, 0}, {"进行中", store.AlertActive, true, 0}, {"已确认", store.AlertAcknowledged, false, 0}, {"已恢复", store.AlertRecovered, false, 0}},
+		func(v string) (int, error) {
+			_, n, err := store.AlertList(r.Context(), s.DB, v, q, 1, 1)
+			return n, err
+		})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	d := s.pageData(r, "告警", "alerts")
+	d["Tabs"] = statusTabs(r.URL.Query(), "status", defs)
 	d["List"], d["Status"], d["Q"], d["Page"], d["Pages"], d["ListURL"] = views, status, q, page, (total+size-1)/size, r.URL.RequestURI()
 	s.render(w, "alerts", http.StatusOK, d)
 }

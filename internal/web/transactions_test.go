@@ -23,12 +23,12 @@ func transactionTestHandler(t *testing.T) (http.Handler, *auth.Service) {
 	}
 	m := http.NewServeMux()
 	s.transactionRoutes(m)
-	baseTemplates, err := template.New("").Funcs(funcs).ParseFS(assets.FS, "templates/layout.html", "templates/pager.html")
+	baseSet, err := template.New("").Funcs(funcs).ParseFS(assets.FS, baseTemplates...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"transactions", "transaction_form"} {
-		page, err := template.Must(baseTemplates.Clone()).ParseFS(assets.FS, "templates/"+name+".html")
+		page, err := template.Must(baseSet.Clone()).ParseFS(assets.FS, "templates/"+name+".html")
 		if err != nil {
 			t.Fatal(err)
 		}

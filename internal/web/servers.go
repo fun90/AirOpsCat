@@ -326,6 +326,16 @@ func (s *Server) serverList(w http.ResponseWriter, r *http.Request) {
 		d["Dir"] = "asc"
 	}
 	d["SortExpire"], d["SortPlacements"] = sortHeader(r.URL.Query(), "expire", sort, asc), sortHeader(r.URL.Query(), "placements", sort, asc)
+	defs, err := countTabs([]tabDef{{"全部", "", false, 0}, {"将到期", "expiring", true, 0}, {"异常", "abnormal", true, 0}, {"外部", "external", false, 0}},
+		func(v string) (int, error) {
+			_, n, err := store.ServerList(r.Context(), s.DB, q, v, "", false, now, 1, 1)
+			return n, err
+		})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	d["Tabs"] = statusTabs(r.URL.Query(), "filter", defs)
 	s.render(w, "servers", http.StatusOK, d)
 }
 

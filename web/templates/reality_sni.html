@@ -1,42 +1,28 @@
-{{define "actions"}}<a href="/admin/nodes" class="btn btn-outline-secondary">节点</a>{{end}}
+{{define "actions"}}{{if or .Form.ID .FormErr}}<a href="?new=1" class="btn btn-primary">{{else}}<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#sniModal">{{end}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增候选{{if or .Form.ID .FormErr}}</a>{{else}}</button>{{end}}{{end}}
 {{define "content"}}
-<div class="row g-3">
-    <div class="col-lg-4">
-        <form method="post" action="/admin/reality-sni{{if .Form.ID}}/{{.Form.ID}}{{end}}" class="card">
-            <input type="hidden" name="csrf" value="{{.CSRF}}">
-            <div class="card-header"><h2 class="card-title">{{if .Form.ID}}编辑候选{{else}}新增候选{{end}}</h2></div>
-            <div class="card-body">
-                {{if .FormErr}}<div class="alert alert-danger" role="alert">{{.FormErr}}</div>{{end}}
-                <div class="mb-3"><label class="form-label required" for="domain">SNI 域名</label><input class="form-control" id="domain" name="domain" value="{{.Form.Domain}}" required maxlength="253" placeholder="www.example.com"><div class="form-hint">握手目标使用同一域名，端口 443。</div></div>
-                <div class="mb-3"><label class="form-label" for="note">备注</label><input class="form-control" id="note" name="note" value="{{.Form.Note}}" maxlength="200"></div>
-                <label class="form-check"><input type="checkbox" class="form-check-input" name="enabled" value="1"{{if .Form.Enabled}} checked{{end}}><span class="form-check-label">启用，可用于随机生成和手动选择</span></label>
-            </div>
-            <div class="card-footer text-end">{{if .Form.ID}}<a href="/admin/reality-sni" class="btn btn-link">取消</a>{{end}}<button class="btn btn-primary" type="submit">{{if .Form.ID}}保存{{else}}添加{{end}}</button></div>
-        </form>
-    </div>
-    <div class="col-lg-8">
-        <div class="card sheet">
-            <div class="card-header"><h2 class="card-title">候选域名 <span class="badge bg-secondary-lt ms-1">{{len .List}}</span></h2></div>
-            <div class="card-body border-bottom text-secondary small">使用前请从部署服务器验证 TLS 1.3、HTTP/2 和证书匹配，并检查线路可达性。候选变更不修改已有节点。</div>
-            <div class="list-group list-group-flush">
-                {{range .List}}
-                <div class="list-group-item">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="flex-fill text-break"><a href="?edit={{.ID}}" title="编辑候选">{{.Domain}}</a><div class="text-secondary small">{{.Note}}</div></div>
-                        <span class="badge {{if .Enabled}}bg-green-lt{{else}}bg-secondary-lt{{end}}">{{if .Enabled}}启用{{else}}停用{{end}}</span>
-                        <div class="d-none d-md-flex gap-1">
-                            <form method="post" action="/admin/reality-sni/{{.ID}}/toggle"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}"><button class="btn btn-sm btn-outline-secondary">{{if .Enabled}}停用{{else}}启用{{end}}</button></form>
-                            <form method="post" action="/admin/reality-sni/{{.ID}}/delete" data-confirm="删除该候选？已有节点配置保持不变。" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-outline-danger">删除</button></form>
-                        </div>
-                        <div class="dropdown d-md-none"><button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="更多操作"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots-vertical"></use></svg></button><div class="dropdown-menu dropdown-menu-end">
-                            <form method="post" action="/admin/reality-sni/{{.ID}}/toggle"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}"><button class="dropdown-item">{{if .Enabled}}停用{{else}}启用{{end}}</button></form>
-                            <form method="post" action="/admin/reality-sni/{{.ID}}/delete" data-confirm="删除该候选？已有节点配置保持不变。" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="dropdown-item text-danger">删除</button></form>
-                        </div></div>
-                    </div>
-                </div>
-                {{else}}<div class="list-group-item text-center text-secondary py-4">暂无候选，请先添加域名。</div>{{end}}
-            </div>
-        </div>
-    </div>
+<div class="card sheet">
+    <div class="table-responsive"><table class="table table-vcenter card-table">
+        <thead><tr><th>SNI 域名</th><th class="d-none d-md-table-cell">备注</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
+        <tbody>{{range .List}}<tr>
+            <td class="text-break"><div class="d-flex flex-wrap align-items-center gap-2"><a href="?edit={{.ID}}" class="fw-medium" translate="no">{{.Domain}}</a>{{if not .Enabled}}<span class="badge bg-secondary-lt">已禁用</span>{{end}}</div>{{if .Note}}<div class="d-md-none text-secondary small">{{.Note}}</div>{{end}}</td>
+            <td class="d-none d-md-table-cell text-secondary">{{.Note}}</td>
+            <td>{{template "rowActions" (rowActions $.CSRF
+                (when .Enabled (act "post" "禁用" (printf "/admin/reality-sni/%d/toggle" .ID) "Icon" "eye-off" "Fields" (dict "enabled" "0")))
+                (when (not .Enabled) (act "post" "启用" (printf "/admin/reality-sni/%d/toggle" .ID) "Icon" "eye" "Fields" (dict "enabled" "1")))
+                (act "post" "删除" (printf "/admin/reality-sni/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "删除候选「%s」？已有节点配置保持不变。" .Domain))
+            )}}</td>
+        </tr>{{else}}<tr><td colspan="3" class="text-center text-secondary py-4">暂无候选</td></tr>{{end}}</tbody>
+    </table></div>
 </div>
+<div class="modal fade" id="sniModal" tabindex="-1" aria-labelledby="sniModalTitle" aria-hidden="true" data-form-modal{{if or .Form.ID .FormErr .New}} data-form-open{{end}}><div class="modal-dialog modal-dialog-centered"><form method="post" action="/admin/reality-sni{{if .Form.ID}}/{{.Form.ID}}{{end}}" class="modal-content">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="modal-header"><h2 class="modal-title" id="sniModalTitle">{{if .Form.ID}}编辑候选{{else}}新增候选{{end}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+    <div class="modal-body">
+        {{if .FormErr}}<div class="alert alert-danger" role="alert">{{.FormErr}}</div>{{end}}
+        <div class="mb-3"><label class="form-label required" for="domain">SNI 域名</label><input class="form-control" id="domain" name="domain" value="{{.Form.Domain}}" spellcheck="false" autocapitalize="off" autocomplete="off" required maxlength="253" placeholder="www.example.com"><div class="form-hint">握手目标使用同一域名、端口 443。使用前请从部署服务器验证 TLS 1.3、HTTP/2、证书匹配和线路可达；候选变更不修改已有节点。</div></div>
+        <div class="mb-3"><label class="form-label" for="note">备注</label><input class="form-control" id="note" name="note" value="{{.Form.Note}}" maxlength="200" autocomplete="off"></div>
+        <label class="form-check m-0"><input type="checkbox" class="form-check-input" name="enabled" value="1"{{if .Form.Enabled}} checked{{end}}><span class="form-check-label">启用，可用于随机生成和手动选择</span></label>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-link" data-bs-dismiss="modal">取消</button><button class="btn btn-primary" type="submit">{{if .Form.ID}}保存{{else}}创建{{end}}</button></div>
+</form></div></div>
 {{end}}

@@ -93,8 +93,8 @@ func TestTagEditReturnsToFilteredList(t *testing.T) {
 	const list = "/admin/tags?page=2&q=example"
 	const editor = "/admin/tags?edit=1&page=2&q=example"
 	w := do(h, "GET", editor, nil, cookie, nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `href="`+html.EscapeString(list)+`" class="btn btn-link">取消`) {
-		t.Fatalf("标签取消未返回筛选列表，状态 %d", w.Code)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `name="back" value="`+html.EscapeString(list)+`"`) || !strings.Contains(w.Body.String(), "data-form-open") {
+		t.Fatalf("标签编辑弹窗应自动打开，保存后返回筛选列表，状态 %d", w.Code)
 	}
 	form := url.Values{"csrf": {a.CSRFToken(cookie.Value)}, "back": {editor}, "name": {"example"}}
 	for _, action := range []string{"/admin/tags/1", "/admin/tags/1/delete"} {

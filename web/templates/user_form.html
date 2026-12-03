@@ -1,14 +1,14 @@
-{{define "actions"}}<a href="{{.EditReturn}}" class="btn btn-outline-secondary">返回</a>{{end}}
+{{define "back"}}{{template "backLink" .EditReturn}}{{end}}
 {{define "content"}}
 {{with .Form}}
-<form method="post" action="{{if .ID}}/admin/users/{{.ID}}{{else}}/admin/users{{end}}" class="card" style="max-width: 720px" autocomplete="off">
+<form method="post" action="{{if .ID}}/admin/users/{{.ID}}{{else}}/admin/users{{end}}" class="card form-narrow" autocomplete="off">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
     {{template "editReturnField" $}}
     <div class="card-body">
         {{if $.FormErr}}<div class="alert alert-danger" role="alert">{{$.FormErr}}</div>{{end}}
         <div class="row g-3">
             <div class="col-md-6"><label class="form-label required" for="email">邮箱</label>
-                <input type="email" class="form-control" id="email" name="email" value="{{.Email}}" required></div>
+                <input type="email" class="form-control" id="email" name="email" value="{{.Email}}" spellcheck="false" autocapitalize="off" autocomplete="off" required></div>
             <div class="col-md-6"><label class="form-label" for="nick_name">昵称</label>
                 <input class="form-control" id="nick_name" name="nick_name" value="{{.NickName}}"></div>
             <div class="col-md-6"><label class="form-label" for="remark_name">备注名</label>
@@ -26,10 +26,7 @@
             </div>
         </div>
     </div>
-    <div class="card-footer text-end">
-        <a href="{{$.EditReturn}}" class="btn btn-link">取消</a>
-        <button type="submit" class="btn btn-primary">保存</button>
-    </div>
+    {{template "formActions" (dict "Back" $.EditReturn "New" (not .ID))}}
 </form>
 {{if .ID}}<form method="post" action="/admin/users/{{.ID}}/unlock" class="mt-3" data-confirm="解除登录锁定并清零失败次数？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-outline-secondary">解除登录锁定</button></form>{{end}}
 {{end}}

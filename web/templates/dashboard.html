@@ -1,4 +1,4 @@
-{{define "actions"}}{{with .IntroPreviewPath}}<a href="{{.}}" target="_blank" rel="noopener" class="btn btn-outline-secondary" title="产品介绍页"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#world"></use></svg><span class="d-none d-sm-inline">介绍页</span></a>{{end}}<a href="{{navURL "/admin/transactions/new" .PageURL}}" class="btn btn-outline-secondary"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#receipt-yuan"></use></svg><span class="d-none d-sm-inline">记一笔</span></a><a href="{{navURL "/admin/nodes/new" .PageURL}}" class="btn btn-outline-secondary"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#route"></use></svg><span class="d-none d-sm-inline">新增节点</span></a><a href="{{navURL "/admin/accounts/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>开户</a>{{end}}
+{{define "actions"}}{{with .IntroPreviewPath}}<a href="{{.}}" target="_blank" rel="noopener" class="btn btn-outline-secondary" title="产品介绍页"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#world"></use></svg><span class="d-none d-sm-inline">介绍页</span></a>{{end}}<a href="{{navURL "/admin/transactions/new" .PageURL}}" class="btn btn-outline-secondary"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#receipt-yuan"></use></svg><span class="d-none d-sm-inline">记一笔</span></a><a href="{{navURL "/admin/nodes/new" .PageURL}}" class="btn btn-outline-secondary"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#route"></use></svg><span class="d-none d-sm-inline">新增节点</span></a><a href="{{navURL "/admin/accounts/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>开户</a>{{end}}
 {{define "content"}}
 <div class="dash-shell">
   <section class="dash-kpi-card" aria-label="核心指标">
@@ -25,7 +25,7 @@
       <div class="dash-kpi-cell">
         <div class="dash-kpi-head">
           <a href="/admin/accounts" class="subheader text-reset text-decoration-none">活跃账户</a>
-          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#user-circle"></use></svg>
+          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#user-circle"></use></svg>
         </div>
         <div class="dash-kpi-value"><a href="/admin/accounts?status=active" class="text-reset text-decoration-none">{{.Stats.AccountsActive}}</a> <span class="dash-kpi-unit">/ {{.Stats.AccountsTotal}}</span></div>
         <div class="dash-kpi-sub"><a href="/admin/accounts?status=disabled" class="text-secondary">禁用 {{.Stats.AccountsDisabled}}</a><a href="/admin/accounts?status=expired" class="{{if .Stats.AccountsExpired}}text-red fw-medium{{else}}text-secondary{{end}}">过期 {{.Stats.AccountsExpired}}</a></div>
@@ -34,7 +34,7 @@
       <div class="dash-kpi-cell">
         <div class="dash-kpi-head">
           <a href="/admin/nodes" class="subheader text-reset text-decoration-none">启用节点</a>
-          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#route"></use></svg>
+          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#route"></use></svg>
         </div>
         <div class="dash-kpi-value">{{.Stats.NodesEnabled}} <span class="dash-kpi-unit">启用</span></div>
         <div class="dash-kpi-sub"><span>禁用 {{.Stats.NodesDisabled}}</span><a href="/admin/nodes?status=0" class="{{if .Stats.PendingPlacements}}text-yellow fw-medium{{else}}text-secondary{{end}}">待部署 {{.Stats.PendingPlacements}}</a></div>
@@ -43,7 +43,7 @@
       <div class="dash-kpi-cell">
         <div class="dash-kpi-head">
           <a href="/admin/servers" class="subheader text-reset text-decoration-none">在线服务器</a>
-          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#server"></use></svg>
+          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#server"></use></svg>
         </div>
         <div class="dash-kpi-value">{{.Stats.ServersEnabled}} <span class="dash-kpi-unit">启用</span></div>
         <div class="dash-kpi-sub"><a href="/admin/servers?filter=external" class="text-secondary">外部 {{.Stats.ServersExternal}}</a><a href="/admin/monitor" class="{{if .Stats.ServersAbnormal}}text-red fw-medium{{else}}text-secondary{{end}}">异常 {{.Stats.ServersAbnormal}}</a></div>
@@ -52,7 +52,7 @@
       <div class="dash-kpi-cell">
         <div class="dash-kpi-head">
           <a href="/admin/transactions" class="subheader text-reset text-decoration-none">{{.Month}} 月结余</a>
-          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#wallet"></use></svg>
+          <svg class="coss-icon text-secondary ms-auto" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#wallet"></use></svg>
         </div>
         <div class="dash-kpi-value{{if lt .Money.Balance 0}} text-red{{end}}">{{cents .Money.Balance}}</div>
         <div class="dash-kpi-sub"><span class="text-nowrap">收 <span class="text-green">{{cents .Money.Income}}</span></span><span class="text-nowrap">支 <span class="text-red">{{cents .Money.Expense}}</span></span></div>
@@ -87,8 +87,8 @@
               <span class="dash-country-btn-top">
                 <span class="dash-country-btn-name">{{.Name}}</span>
                 <span class="dash-flow-metrics">
-                  <span class="dash-flow-metric" title="{{.Accounts}} 在线账户"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#users"></use></svg>{{.Accounts}}</span>
-                  <span class="dash-flow-metric" title="{{.Connections}} 连接"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plug-connected"></use></svg>{{.Connections}}</span>
+                  <span class="dash-flow-metric" title="{{.Accounts}} 在线账户"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#users"></use></svg>{{.Accounts}}</span>
+                  <span class="dash-flow-metric" title="{{.Connections}} 连接"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plug-connected"></use></svg>{{.Connections}}</span>
                 </span>
               </span>
               <span class="dash-country-btn-sub">{{.PlacementCount}} 部署位，{{.ServerCount}} 服务器</span>
@@ -99,7 +99,7 @@
 
         <div class="dash-drill-view" data-dash-drill-view hidden>
           <div class="dash-drill-bar">
-            <button type="button" class="btn btn-sm dash-back-btn" data-dash-back><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#world"></use></svg>地图</button>
+            <button type="button" class="btn btn-sm dash-back-btn" data-dash-back><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#world"></use></svg>地图</button>
             <div class="dash-drill-switcher" role="tablist" aria-label="切换服务器国家" data-dash-drill-switcher>
               {{range .Topology.ServerCountries}}
               <button type="button" class="dash-seg-btn" role="tab" data-switch-country="{{.Code}}">{{.Name}}</button>
@@ -115,7 +115,7 @@
       </div>
       {{else}}
       <div class="empty py-5">
-        <div class="empty-icon"><svg class="coss-icon text-secondary" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#network"></use></svg></div>
+        <div class="empty-icon"><svg class="coss-icon text-secondary" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#network"></use></svg></div>
         <p class="empty-title">{{if .Online.Servers}}当前无在线节点{{else}}暂无在线上报{{end}}</p>
       </div>
       {{end}}
@@ -132,7 +132,7 @@
       </div>
       {{if .Todo}}<div class="list-group list-group-flush dash-todo-list">
         {{range .ActiveAlerts}}<div class="list-group-item dash-todo-item"><div class="dash-todo-row">
-          <span class="avatar avatar-sm bg-red-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#bell"></use></svg></span>
+          <span class="avatar avatar-sm bg-red-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#bell"></use></svg></span>
           <div class="flex-fill min-w-0 text-break">
             <div class="d-flex align-items-center gap-2 flex-wrap"><span class="fw-medium">{{.TypeName}}</span><span class="badge bg-red-lt">告警</span><span class="small text-secondary text-nowrap">{{if .Ago}}{{.Ago}}，{{end}}{{.Count}} 次</span></div>
             <div class="small text-secondary line-clamp-2 mt-1" title="{{.Summary}}">{{if .Summary}}{{.Summary}}{{else}}暂无摘要{{end}}</div>
@@ -140,14 +140,14 @@
           <a class="btn btn-sm flex-shrink-0" href="{{if hasPrefix .Link "/admin/alerts?"}}{{.Link}}{{else}}{{navURL .Link $.PageURL}}{{end}}">{{.LinkText}}</a>
         </div></div>{{end}}
         {{if .Stats.PendingPlacements}}<div class="list-group-item dash-todo-item"><div class="dash-todo-row">
-          <span class="avatar avatar-sm bg-purple-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg></span>
+          <span class="avatar avatar-sm bg-purple-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#rocket"></use></svg></span>
           <div class="flex-fill min-w-0">
             <div class="d-flex align-items-center gap-2 flex-wrap"><span class="fw-medium">{{.Stats.PendingPlacements}} 个部署位待部署</span><span class="badge bg-purple-lt">部署</span></div>
           </div>
           <a class="btn btn-sm flex-shrink-0" href="/admin/nodes?status=0">去部署</a>
         </div></div>{{end}}
         {{range .Accounts}}<div class="list-group-item dash-todo-item"><div class="dash-todo-row">
-          <span class="avatar avatar-sm bg-yellow-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#user-circle"></use></svg></span>
+          <span class="avatar avatar-sm bg-yellow-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#user-circle"></use></svg></span>
           <div class="flex-fill min-w-0 text-break">
             <div class="d-flex align-items-center gap-2 flex-wrap"><a class="fw-medium text-reset" href="{{navURL (printf "/admin/accounts/%d/edit" .ID) $.PageURL}}">{{.Name}}</a><span class="badge {{if .Urgent}}bg-red-lt{{else}}bg-yellow-lt{{end}}">{{.Left}}</span></div>
             <div class="small text-secondary mt-1">账户到期：{{.AccountNo}}</div>
@@ -155,7 +155,7 @@
           <a class="btn btn-sm btn-outline-primary flex-shrink-0" href="{{navURL (printf "/admin/accounts/%d/edit" .ID) $.PageURL}}">续期</a>
         </div></div>{{end}}
         {{range .Renewals}}<div class="list-group-item dash-todo-item"><div class="dash-todo-row">
-          <span class="avatar avatar-sm bg-orange-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#{{if eq .Table "server"}}server{{else}}world{{end}}"></use></svg></span>
+          <span class="avatar avatar-sm bg-orange-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#{{if eq .Table "server"}}server{{else}}world{{end}}"></use></svg></span>
           <div class="flex-fill min-w-0 text-break">
             <div class="d-flex align-items-center gap-2 flex-wrap">{{if eq .Table "server"}}<a class="fw-medium text-reset" href="{{navURL (printf "/admin/servers/%d/edit" .ID) $.PageURL}}">{{.Name}}</a>{{else}}<span class="fw-medium">{{.Name}}</span>{{end}}<span class="badge {{if .Urgent}}bg-red-lt{{else}}bg-yellow-lt{{end}}">{{.Left}}</span></div>
             <div class="small text-secondary mt-1">{{if eq .Table "server"}}服务器{{else}}域名{{end}}到期 {{.Expire}}{{if eq .Table "server"}}<br>{{.Detail}}{{end}}</div>
@@ -163,12 +163,12 @@
           <a class="btn btn-sm btn-outline-primary flex-shrink-0" href="/admin/renewals">续费</a>
         </div></div>{{end}}
         {{if .Stats.AlertsAcknowledged}}<div class="list-group-item dash-todo-item"><div class="dash-todo-row">
-          <span class="avatar avatar-sm bg-secondary-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#check"></use></svg></span>
+          <span class="avatar avatar-sm bg-secondary-lt flex-shrink-0"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#check"></use></svg></span>
           <div class="flex-fill min-w-0"><div class="fw-medium">{{.Stats.AlertsAcknowledged}} 条已确认告警未恢复</div></div>
           <a class="btn btn-sm flex-shrink-0" href="/admin/alerts?status=ACKNOWLEDGED">查看</a>
         </div></div>{{end}}
       </div>
-      {{else}}<div class="empty py-5"><div class="empty-icon"><svg class="coss-icon text-green" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#circle-check"></use></svg></div><p class="empty-title">暂无待处理事项</p></div>{{end}}
+      {{else}}<div class="empty py-5"><div class="empty-icon"><svg class="coss-icon text-green" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#circle-check"></use></svg></div><p class="empty-title">暂无待处理事项</p></div>{{end}}
     </aside>
   </div>
 </div>

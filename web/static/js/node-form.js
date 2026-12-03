@@ -61,7 +61,7 @@ window.AirOpsPage.register(function () {
     async function initialize(force) {
         var selected = protocol.value;
         if (selected === previous && !force) { return; }
-        if (ta.value.trim() && ta.value.trim() !== '{}' && ta.value !== generated && !window.confirm((force ? '重新生成' : '切换协议') + '会替换当前入站配置，是否继续？')) {
+        if (ta.value.trim() && ta.value.trim() !== '{}' && ta.value !== generated && !await window.AirOpsConfirm.ask((force ? '重新生成' : '切换协议') + '会替换当前入站配置，是否继续？')) {
             protocol.value = previous;
             type.value = previousType;
             options();
@@ -94,7 +94,7 @@ window.AirOpsPage.register(function () {
             protocol.value = previous;
             type.value = previousType;
             options();
-            window.alert(e.message + '；已保留原配置，请检查后重试');
+            window.AirOpsConfirm.notice(e.message + '；已保留原配置，请检查后重试');
         } finally {
             protocol.disabled = false;
             type.disabled = false;

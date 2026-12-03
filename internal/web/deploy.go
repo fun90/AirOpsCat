@@ -78,8 +78,8 @@ func (s *Server) deployPending(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back := "/admin/nodes"
-	if r.PostFormValue("from") == "accounts" {
-		back = "/admin/accounts"
+	if u := adminPageURL(r.PostFormValue("back")); u != nil {
+		back = u.String()
 	}
 	s.runDeploy(w, r, back, ids, "没有待部署的部署位")
 }

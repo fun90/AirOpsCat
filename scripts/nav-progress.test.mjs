@@ -39,6 +39,11 @@ function batchContent(kind) {
 <form method="post" action="/admin/saved" data-batch-form data-confirm="确定批量部署？"><button type="submit">部署</button></form>`;
 }
 
+function confirmContent() {
+  return `<form method="post" action="/admin/confirm-post" id="cf"><button type="submit" name="mode" value="a">普通</button><button type="submit" name="mode" value="b" data-confirm="确定 B？" data-confirm-danger>危险</button></form>
+<form method="post" action="/admin/guard-post" id="gf" data-confirm="第一步？"><button type="submit" name="go" value="1">提交</button></form>`;
+}
+
 function accountRenewContent() {
   return `<div class="dropdown"><button type="button" data-bs-toggle="dropdown" aria-expanded="false">更多</button><div class="dropdown-menu">
 <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#accountRenewModal" data-renew-id="42" data-renew-name="测试账户" data-renew-to="2030-01-15" data-renew-cents="2500" data-renew-method="WeChat" data-renew-months-last="1">续期</button>
@@ -85,7 +90,7 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
     if (name === 'failed' && req.headers['sec-fetch-dest'] !== 'document') { res.writeHead(503).end('失败'); return; }
     if (name === 'expired') { res.writeHead(302, { Location: '/login' }).end(); return; }
     if (name === 'login') { res.end('<title>登录</title><p>登录</p>'); return; }
-    let body = html(name, name === 'node-batch' ? batchContent('node') : name === 'account-batch' ? batchContent('account') : name === 'account-renew' ? accountRenewContent() : name === 'cheap-button' ? cheapButtons : name === 'reality' ? realityContent() : '');
+    let body = html(name, name === 'node-batch' ? batchContent('node') : name === 'account-batch' ? batchContent('account') : name === 'account-renew' ? accountRenewContent() : name === 'cheap-button' ? cheapButtons : name === 'reality' ? realityContent() : name === 'confirm' ? confirmContent() : '');
     if (name === 'renewal-receipt') {
       body = html(name, accountRenewContent().replace('<form class="modal-content"', '<form data-renew-receipt-form class="modal-content"') + renewalReceipt);
     }
@@ -499,6 +504,55 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
       await evaluate(`document.querySelector('#accountRenewalReceipt .modal-footer button').click()`);
       await ready('saved');
       assert.equal(posts, before + 1);
+    });
+    await t.test('确认弹窗：取消后可再操作，确认只提交一次并保留按钮值，data-confirm 与条件确认合并，连续确认不互相取消', async () => {
+      const modalShown = `!!document.querySelector('[data-confirm-ok]')?.closest('.modal.show')`;
+      const settle = `new Promise(resolve=>setTimeout(resolve,350))`;
+      await open('/admin/confirm');
+      await evaluate('window.natives=0;window.confirm=()=>{natives++;return true};window.alert=()=>{natives++}');
+      const before = posts;
+      await evaluate(`document.querySelector('#cf [value="b"]').click()`);
+      await waitFor(modalShown); await evaluate(settle);
+      assert.deepEqual(await evaluate(`[document.querySelector('[data-confirm-text]').textContent, document.querySelector('[data-confirm-ok]').className, document.querySelector('[data-confirm-cancel]').hidden]`), ['确定 B？', 'btn btn-danger', false]);
+      await evaluate(`document.querySelector('[data-confirm-cancel]').click()`);
+      await waitFor(`!document.querySelector('.modal-backdrop')`);
+      assert.equal(posts, before);
+      await evaluate(`document.querySelector('#cf [value="b"]').click()`);
+      await waitFor(modalShown); await evaluate(settle);
+      await evaluate(`document.querySelector('[data-confirm-ok]').click()`);
+      await ready('saved');
+      assert.equal(posts, before + 1);
+      assert.equal(postPaths.at(-1), '/admin/confirm-post');
+      assert.equal(new URLSearchParams(postBodies.at(-1)).get('mode'), 'b');
+
+      await open('/admin/confirm');
+      await evaluate(`AirOpsConfirm.guard(document.querySelector('#gf'),()=>'第二步？')`);
+      await evaluate(`document.querySelector('#gf button').click()`);
+      await waitFor(modalShown); await evaluate(settle);
+      assert.equal(await evaluate(`document.querySelector('[data-confirm-text]').textContent`), '第一步？\n\n第二步？');
+      await evaluate(`document.querySelector('[data-confirm-ok]').click()`);
+      await ready('saved');
+      assert.equal(posts, before + 2);
+      assert.equal(new URLSearchParams(postBodies.at(-1)).get('go'), '1');
+
+      await open('/admin/confirm');
+      await evaluate(`window.answers=[];AirOpsConfirm.ask('一').then(v=>{answers.push(v);return AirOpsConfirm.ask('二')}).then(v=>answers.push(v));0`);
+      await waitFor(modalShown); await evaluate(settle);
+      await evaluate(`document.querySelector('[data-confirm-ok]').click()`);
+      await waitFor(`document.querySelector('[data-confirm-text]').textContent === '二' && !!document.querySelector('.modal.show')`);
+      await evaluate(settle);
+      await evaluate(`document.querySelector('[data-confirm-ok]').click()`);
+      await waitFor('answers.length === 2');
+      assert.deepEqual(await evaluate('answers'), [true, true]);
+      await waitFor(`!document.querySelector('.modal-backdrop')`);
+
+      await open('/admin/confirm');
+      await evaluate(`window.noticed=false;AirOpsConfirm.notice('出错了').then(()=>{noticed=true});0`);
+      await waitFor(modalShown); await evaluate(settle);
+      assert.deepEqual(await evaluate(`[document.querySelector('[data-confirm-ok]').textContent, document.querySelector('[data-confirm-cancel]').hidden]`), ['知道了', true]);
+      await evaluate(`document.querySelector('[data-confirm-ok]').click()`);
+      await waitFor('noticed');
+      assert.equal(posts, before + 2);
     });
     await t.test('登录失效跳转到登录页', async () => {
       await open('/admin/a'); await click('/admin/expired');

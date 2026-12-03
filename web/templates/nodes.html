@@ -1,52 +1,34 @@
-{{define "actions"}}<button class="btn d-lg-none text-nowrap" type="button" data-node-select-mode aria-pressed="false" aria-label="批量选择" title="批量选择"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#checkbox"></use></svg>批量</button><form method="post" action="/admin/nodes/deploy-pending" class="d-inline" data-confirm="将部署 {{.PendingServers}} 台有待部署项的服务器，确定？"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-outline-primary" type="submit" aria-label="部署待部署" title="部署待部署"{{if not .PendingServers}} disabled{{end}}><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg><span class="d-none d-sm-inline">部署待部署</span>{{if .PendingServers}}<span class="badge bg-primary-lt ms-1">{{.PendingServers}}</span>{{end}}</button></form><a href="{{navURL "/admin/nodes/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>新增节点</a>{{end}}
+{{define "actions"}}<button class="btn text-nowrap" type="button" data-node-select-mode aria-pressed="false"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#checkbox"></use></svg>批量</button><a href="{{navURL "/admin/nodes/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增节点</a>{{end}}
 {{define "deployBadge"}}{{if eq . -1}}<span class="badge bg-secondary-lt flex-shrink-0">无部署位</span>{{end}}{{end}}
 {{define "tagChip"}}<span class="badge text-reset fw-normal text-truncate" style="background-color: color-mix(in srgb, {{if .Color}}{{.Color}}{{else}}#6c757d{{end}} 22%, transparent)" title="{{.Name}}">{{.Name}}</span>{{end}}
-{{define "placementCount"}}<span{{if .PlacementDeleting}} class="text-red"{{else if .PlacementPending}} class="text-yellow"{{end}}>{{if .PlacementDeleting}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#trash"></use></svg>{{else if .PlacementPending}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#clock"></use></svg>{{end}}{{.PlacementDeployed}}/{{.PlacementTotal}}{{if .PlacementDeleting}}<span class="visually-hidden">（含待删除）</span>{{else if .PlacementPending}}<span class="visually-hidden">（含待部署）</span>{{end}}</span>{{end}}
+{{define "placementCount"}}<span{{if .PlacementDeleting}} class="text-red"{{else if .PlacementPending}} class="text-yellow"{{end}}>{{if .PlacementDeleting}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#trash"></use></svg>{{else if .PlacementPending}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#clock"></use></svg>{{end}}{{.PlacementDeployed}}/{{.PlacementTotal}}{{if .PlacementDeleting}}<span class="visually-hidden">（含待删除）</span>{{else if .PlacementPending}}<span class="visually-hidden">（含待部署）</span>{{end}}</span>{{end}}
 {{define "inboundBadge"}}<span class="badge {{if eq .Type 1}}bg-azure-lt{{else}}bg-secondary-lt{{end}} flex-shrink-0" title="{{.Protocol}} 端口 {{.Port}}{{if eq .Type 1}} 落地{{end}}" aria-label="{{.Protocol}} 端口 {{.Port}}{{if eq .Type 1}} 落地{{end}}">{{with .Protocol}}{{if eq . "hysteria2"}}HY2{{else if eq . "vless-reality"}}VR{{else if eq . "vless"}}VL{{else if eq . "shadowsocks"}}SS{{else if eq . "shadowtls"}}ST{{else if eq . "anytls"}}AT{{else if eq . "socks"}}SK{{else}}{{.}}{{end}}{{end}}<span class="border-start ms-1 ps-1 font-monospace">{{.Port}}</span>{{if eq .Type 1}}<span class="border-start ms-1 ps-1">落地</span>{{end}}</span>{{end}}
-{{define "nodeOnline"}}<span class="d-inline-flex align-items-center gap-2 text-nowrap" title="{{.Text}}"><span><svg class="coss-icon me-1" role="img" aria-label="账户"><use href="/static/icons/lucide.svg?v=3#users"></use></svg>{{.Accounts}}</span>{{if .ShowConns}}<span><svg class="coss-icon me-1" role="img" aria-label="连接"><use href="/static/icons/lucide.svg?v=3#plug-connected"></use></svg>{{.Connections}}</span>{{end}}{{if .Partial}}<svg class="coss-icon text-yellow" role="img" aria-label="部分服务器无上报"><use href="/static/icons/lucide.svg?v=3#alert-triangle"></use></svg>{{end}}</span>{{end}}
+{{define "nodeOnline"}}<span class="d-inline-flex align-items-center gap-2 text-nowrap" title="{{.Text}}"><span><svg class="coss-icon me-1" role="img" aria-label="账户"><use href="/static/icons/lucide.svg?v=4#users"></use></svg>{{.Accounts}}</span>{{if .ShowConns}}<span><svg class="coss-icon me-1" role="img" aria-label="连接"><use href="/static/icons/lucide.svg?v=4#plug-connected"></use></svg>{{.Connections}}</span>{{end}}{{if .Partial}}<svg class="coss-icon text-yellow" role="img" aria-label="部分服务器无上报"><use href="/static/icons/lucide.svg?v=4#alert-triangle"></use></svg>{{end}}</span>{{end}}
 {{/* 部署位下拉：各部署位状态、检测结果和当前 DNS 指向。参数：Briefs、Pointed、Rounds */}}
-{{define "placementMenu"}}<div class="dropdown-menu p-2"><div class="d-flex flex-column gap-1 menu-narrow">{{range .Briefs}}<div class="d-flex flex-wrap align-items-center gap-1"><span class="badge {{if eq .Deployed 1}}bg-green-lt{{else if eq .Deployed 0}}bg-yellow-lt{{else}}bg-red-lt{{end}} text-wrap text-break" title="{{if eq .Deployed 1}}已部署{{else if eq .Deployed 0}}待部署{{else}}待删除{{end}}">{{if eq .Deployed 0}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#clock"></use></svg>{{else if eq .Deployed 2}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#trash"></use></svg>{{end}}{{.Server}}{{if ne .Deployed 1}}<span class="visually-hidden">（{{if eq .Deployed 0}}待部署{{else}}待删除{{end}}）</span>{{end}}</span>{{if .Probes}}<span class="text-secondary small">{{.Network}}</span>{{range .Probes}}<span class="badge {{if .OK}}bg-green-lt{{else if ge .Fails $.Rounds}}bg-red-lt{{else}}bg-yellow-lt{{end}} fw-normal text-wrap" title="定时检测于 {{.Checked}}{{if .LastOK}}，最后成功 {{.LastOK}}{{end}}"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#{{if .OK}}check{{else if ge .Fails $.Rounds}}x{{else}}alert-triangle{{end}}"></use></svg>{{.ProbeName}} {{if .OK}}{{.Ms}}ms{{else}}{{.Msg}}{{if gt .Fails 1}} ×{{.Fails}}{{end}}{{end}}</span>{{end}}{{end}}</div>{{end}}{{range .Pointed}}<div class="border-top pt-1 mt-1"><div class="small text-secondary mb-1"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#current-location"></use></svg>当前指向 {{.Server}}</div><div class="d-flex flex-wrap gap-1">{{range .Domains}}<span class="badge bg-blue-lt text-wrap text-break">{{.}}</span>{{end}}</div></div>{{end}}</div></div>{{end}}
+{{define "placementMenu"}}<div class="dropdown-menu p-2"><div class="d-flex flex-column gap-1 menu-narrow">{{range .Briefs}}<div class="d-flex flex-wrap align-items-center gap-1"><span class="badge {{if eq .Deployed 1}}bg-green-lt{{else if eq .Deployed 0}}bg-yellow-lt{{else}}bg-red-lt{{end}} text-wrap text-break" title="{{if eq .Deployed 1}}已部署{{else if eq .Deployed 0}}待部署{{else}}待删除{{end}}">{{if eq .Deployed 0}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#clock"></use></svg>{{else if eq .Deployed 2}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#trash"></use></svg>{{end}}{{.Server}}{{if ne .Deployed 1}}<span class="visually-hidden">（{{if eq .Deployed 0}}待部署{{else}}待删除{{end}}）</span>{{end}}</span>{{if .Probes}}<span class="text-secondary small">{{.Network}}</span>{{range .Probes}}<span class="badge {{if .OK}}bg-green-lt{{else if ge .Fails $.Rounds}}bg-red-lt{{else}}bg-yellow-lt{{end}} fw-normal text-wrap" title="定时检测于 {{.Checked}}{{if .LastOK}}，最后成功 {{.LastOK}}{{end}}"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#{{if .OK}}check{{else if ge .Fails $.Rounds}}x{{else}}alert-triangle{{end}}"></use></svg>{{.ProbeName}} {{if .OK}}{{.Ms}}ms{{else}}{{.Msg}}{{if gt .Fails 1}} ×{{.Fails}}{{end}}{{end}}</span>{{end}}{{end}}</div>{{end}}{{range .Pointed}}<div class="border-top pt-1 mt-1"><div class="small text-secondary mb-1"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#current-location"></use></svg>当前指向 {{.Server}}</div><div class="d-flex flex-wrap gap-1">{{range .Domains}}<span class="badge bg-blue-lt text-wrap text-break">{{.}}</span>{{end}}</div></div>{{end}}</div></div>{{end}}
 {{/* 部署列：部署位计数、检测告警；详细检测结果见下拉菜单。参数：N、Sum、Briefs、Pointed、Rounds */}}
-{{define "placementCell"}}{{with .N}}<div class="d-flex align-items-center gap-1 gap-lg-2 text-nowrap"><svg class="coss-icon text-secondary d-lg-none" role="img" aria-label="部署位" title="部署位"><use href="/static/icons/lucide.svg?v=3#server"></use></svg>{{template "deployBadge" .DeployStatus}}{{if gt .PlacementTotal 0}}<div class="dropdown"><button type="button" class="btn btn-link p-0 fw-normal small gap-1" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="查看 {{.PlacementTotal}} 个部署位{{if $.Sum.Bad}}，{{$.Sum.Bad}} 个{{if eq .Type 1}}落地{{else}}国内{{end}}不可达{{else if $.Sum.Flaky}}，{{$.Sum.Flaky}} 个检测偶发失败{{end}}">{{template "placementCount" .}}{{if $.Sum.Bad}}<span class="text-red" title="{{$.Sum.Bad}} 个部署位{{if eq .Type 1}}落地{{else}}国内{{end}}不可达"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#alert-triangle"></use></svg>{{$.Sum.Bad}}</span>{{else if $.Sum.Flaky}}<span class="text-yellow" title="{{$.Sum.Flaky}} 个部署位检测偶发失败"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#alert-triangle"></use></svg>{{$.Sum.Flaky}}</span>{{end}}{{if $.Pointed}}<svg class="coss-icon text-blue" role="img" aria-label="DNS 已切走" title="DNS 已切走"><use href="/static/icons/lucide.svg?v=3#current-location"></use></svg>{{end}}</button>{{template "placementMenu" (dict "Briefs" $.Briefs "Pointed" $.Pointed "Rounds" $.Rounds)}}</div>{{end}}</div>{{end}}{{end}}
+{{define "placementCell"}}{{with .N}}<div class="d-flex align-items-center gap-1 gap-lg-2 text-nowrap"><svg class="coss-icon text-secondary d-lg-none" role="img" aria-label="部署位" title="部署位"><use href="/static/icons/lucide.svg?v=4#server"></use></svg>{{template "deployBadge" .DeployStatus}}{{if gt .PlacementTotal 0}}<div class="dropdown"><button type="button" class="btn btn-link p-0 fw-normal small gap-1" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="查看 {{.PlacementTotal}} 个部署位{{if $.Sum.Bad}}，{{$.Sum.Bad}} 个{{if eq .Type 1}}落地{{else}}国内{{end}}不可达{{else if $.Sum.Flaky}}，{{$.Sum.Flaky}} 个检测偶发失败{{end}}">{{template "placementCount" .}}{{if $.Sum.Bad}}<span class="text-red" title="{{$.Sum.Bad}} 个部署位{{if eq .Type 1}}落地{{else}}国内{{end}}不可达"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#alert-triangle"></use></svg>{{$.Sum.Bad}}</span>{{else if $.Sum.Flaky}}<span class="text-yellow" title="{{$.Sum.Flaky}} 个部署位检测偶发失败"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#alert-triangle"></use></svg>{{$.Sum.Flaky}}</span>{{end}}{{if $.Pointed}}<svg class="coss-icon text-blue" role="img" aria-label="DNS 已切走" title="DNS 已切走"><use href="/static/icons/lucide.svg?v=4#current-location"></use></svg>{{end}}</button>{{template "placementMenu" (dict "Briefs" $.Briefs "Pointed" $.Pointed "Rounds" $.Rounds)}}</div>{{end}}</div>{{end}}{{end}}
 {{define "content"}}
 <div class="card sheet">
-    <div class="card-header">
-        <ul class="nav nav-tabs card-header-tabs flex-nowrap overflow-x-auto text-nowrap">
-            {{range .Tabs}}<li class="nav-item"><a class="nav-link{{if .Active}} active{{end}}" href="{{.URL}}">{{.Label}}{{if .Count}}<span class="badge ms-1 {{if .Alert}}bg-yellow-lt{{else}}bg-secondary-lt{{end}}">{{.Count}}</span>{{end}}</a></li>{{end}}
-        </ul>
-    </div>
-    <div class="card-body border-bottom py-3">
-        <form method="get" class="row g-2" onchange="this.requestSubmit()">
-            {{if .Status}}<input type="hidden" name="status" value="{{.Status}}">{{end}}
-            {{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}"><input type="hidden" name="dir" value="{{if .SortAsc}}asc{{else}}desc{{end}}">{{end}}
-            <div class="col-12 col-md-5 d-flex gap-2">
-                <input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="名称 / 协议 / 端口 / 地区 / 备注" aria-label="搜索">
-                <button class="btn btn-icon d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#nodeFilters" aria-expanded="{{if or .Type .TagID}}true{{else}}false{{end}}" aria-controls="nodeFilters" aria-label="更多筛选"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#chevron-down"></use></svg></button>
-            </div>
-            <div class="col-12 col-md-7 collapse d-md-block{{if or .Type .TagID}} show{{end}}" id="nodeFilters">
-              <div class="row g-2">
-                <div class="col-6 col-md-5">
-                    <select name="type" class="form-select" aria-label="类型">
-                        <option value="">全部类型</option>
-                        <option value="0"{{if eq .Type "0"}} selected{{end}}>代理</option>
-                        <option value="1"{{if eq .Type "1"}} selected{{end}}>落地</option>
-                    </select></div>
-                <div class="col-6 col-md-7">
-                    <select name="tag" class="form-select" aria-label="标签">
-                        <option value="">全部标签</option>
-                        {{range .Tags}}<option value="{{.ID}}"{{if eq $.TagID (printf "%d" .ID)}} selected{{end}}>{{.Name}}</option>{{end}}
-                    </select></div>
-              </div>
-            </div>
-        </form>
-    </div>
+    <div class="card-header">{{template "statusTabs" .Tabs}}</div>
+    {{$more := or .Type .TagID}}
+    <div class="card-body border-bottom py-3"><form method="get" class="filter-bar" data-auto-submit>
+        {{if .Status}}<input type="hidden" name="status" value="{{.Status}}">{{end}}
+        {{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}"><input type="hidden" name="dir" value="{{if .SortAsc}}asc{{else}}desc{{end}}">{{end}}
+        <div class="filter-search"><input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="名称 / 协议 / 端口 / 地区 / 备注" aria-label="搜索">{{template "filterToggle" (dict "ID" "nodeFilters" "Open" $more)}}</div>
+        <div class="filter-more collapse{{if $more}} show{{end}}" id="nodeFilters"><div class="filter-fields">
+            <select name="type" class="form-select" aria-label="类型"><option value="">全部类型</option><option value="0"{{if eq .Type "0"}} selected{{end}}>代理</option><option value="1"{{if eq .Type "1"}} selected{{end}}>落地</option></select>
+            <select name="tag" class="form-select" aria-label="标签"><option value="">全部标签</option>{{range .Tags}}<option value="{{.ID}}"{{if eq $.TagID (printf "%d" .ID)}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+        </div></div>
+        {{if or .Q $more .Status}}{{template "filterClear" "/admin/nodes"}}{{end}}
+    </form></div>
     <div class="list-group list-group-flush node-list">
         <div class="list-group-item py-2 small text-secondary node-head">
             <div class="d-flex gap-3 align-items-center">
                 <label class="d-flex align-items-center gap-2 m-0 cursor-pointer"><input class="form-check-input m-0 flex-shrink-0" type="checkbox" data-node-select-all aria-label="全选本页"><span class="d-lg-none">全选本页</span></label>
                 <div class="row gx-3 flex-fill d-none d-lg-flex min-w-0">
-                    <div class="col-3"><a class="text-reset text-decoration-none" href="{{.SortName.URL}}" data-loading title="按名称排序">节点 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#{{.SortName.Icon}}"></use></svg></a></div>
-                    <div class="col-3"><a class="text-reset text-decoration-none" href="{{.SortStatus.URL}}" data-loading title="按待处理部署位数排序">部署 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#{{.SortStatus.Icon}}"></use></svg></a></div><div class="col-2">在线</div><div class="col">标签</div><div class="col-auto node-actions"></div>
+                    <div class="col-3"><a class="text-reset text-decoration-none" href="{{.SortName.URL}}" data-loading title="按名称排序">节点 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#{{.SortName.Icon}}"></use></svg></a></div>
+                    <div class="col-3"><a class="text-reset text-decoration-none" href="{{.SortStatus.URL}}" data-loading title="按待处理部署位数排序">部署 <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#{{.SortStatus.Icon}}"></use></svg></a></div><div class="col-2">在线</div><div class="col">标签</div><div class="col-auto node-actions"></div>
                 </div>
             </div>
         </div>
@@ -58,31 +40,18 @@
                 <div class="row gx-2 gx-lg-3 gy-1 flex-fill align-items-start align-items-lg-center min-w-0">
                     <div class="col col-lg-3 min-w-0">
                         <div class="d-flex align-items-center gap-2 min-w-0">{{template "deployDot" $st}}<a class="text-truncate fw-medium" href="{{navURL (printf "/admin/nodes/%d/edit" .ID) $.PageURL}}">{{.Name}}</a><span class="d-none d-lg-inline-flex">{{template "inboundBadge" .}}</span>{{if .Disabled}}<span class="badge bg-secondary-lt flex-shrink-0">已禁用</span>{{end}}</div>
-                        {{if .OutName}}<div class="d-none d-lg-flex align-items-center gap-1 small mt-1 min-w-0"><svg class="coss-icon text-secondary flex-shrink-0" role="img" aria-label="出站至"><use href="/static/icons/lucide.svg?v=3#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" (deref .OutID)) $.PageURL}}">{{.OutName}}</a></div>{{end}}
+                        {{if .OutName}}<div class="d-none d-lg-flex align-items-center gap-1 small mt-1 min-w-0"><svg class="coss-icon text-secondary flex-shrink-0" role="img" aria-label="出站至"><use href="/static/icons/lucide.svg?v=4#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" (deref .OutID)) $.PageURL}}">{{.OutName}}</a></div>{{end}}
                     </div>
                     <div class="col-auto order-lg-last node-actions">
-                      <div class="d-flex gap-1 align-items-center justify-content-end">
-                      {{if or (eq $st 0) (eq $st 2)}}<form method="post" action="/admin/nodes/{{.ID}}/deploy"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-primary" type="submit">部署</button></form>{{end}}
-                      <div class="dropdown">
-                        <button class="btn btn-sm btn-ghost-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多操作" title="更多操作"><svg class="coss-icon d-lg-none" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots-vertical"></use></svg><span class="d-none d-lg-inline">更多<svg class="coss-icon ms-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#chevron-down"></use></svg></span></button>
-                        <div class="dropdown-menu dropdown-menu-end">
-                            <a class="dropdown-item" href="{{navURL (printf "/admin/nodes/%d/edit" .ID) $.PageURL}}">编辑</a>
-                            <a class="dropdown-item" href="{{navURL (printf "/admin/nodes/new?from=%d" .ID) $.PageURL}}">复制节点</a>
-                            <form method="post" action="/admin/nodes/{{.ID}}/deploy"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="dropdown-item" type="submit">部署</button></form>
-                            <form method="post" action="/admin/nodes/{{.ID}}/deploy"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="force" value="1"><button class="dropdown-item" type="submit">强制部署</button></form>
-                            <form method="post" action="/admin/nodes/{{.ID}}/toggle">
-                                <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="disabled" value="{{if .Disabled}}0{{else}}1{{end}}">
-                                <button class="dropdown-item" type="submit">{{if .Disabled}}启用{{else}}禁用{{end}}</button>
-                            </form>
-                            {{if eq $st 2}}
-                            <form method="post" action="/admin/nodes/{{.ID}}/cancel-delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="dropdown-item" type="submit">取消删除</button></form>
-                            {{else}}
-                            <form method="post" action="/admin/nodes/{{.ID}}/delete" data-confirm="确定删除该节点？已部署的部署位会在下次部署时从服务器移除。" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}">
-                                <button class="dropdown-item text-danger" type="submit">删除</button></form>
-                            {{end}}
-                        </div>
-                      </div>
-                      </div>
+                      {{template "rowActions" (rowActions $.CSRF
+                        (act "post" "部署" (printf "/admin/nodes/%d/deploy" .ID) "Icon" "rocket" "Confirm" (printf "将部署节点「%s」的待部署项，确定？" .Name))
+                        (act "link" "复制节点" (navURL (printf "/admin/nodes/new?from=%d" .ID) $.PageURL))
+                        (act "post" "强制部署" (printf "/admin/nodes/%d/deploy" .ID) "Tone" "warn" "Fields" (dict "force" "1") "Confirm" (printf "将强制重新部署节点「%s」所在服务器并重启 sing-box，确定？" .Name))
+                        (when .Disabled (act "post" "启用" (printf "/admin/nodes/%d/toggle" .ID) "Fields" (dict "disabled" "0")))
+                        (when (not .Disabled) (act "post" "禁用" (printf "/admin/nodes/%d/toggle" .ID) "Tone" "warn" "Fields" (dict "disabled" "1") "Confirm" (printf "确定禁用节点「%s」？禁用后需重新部署生效。" .Name)))
+                        (when (eq $st 2) (act "post" "取消删除" (printf "/admin/nodes/%d/cancel-delete" .ID)))
+                        (when (ne $st 2) (act "post" "删除" (printf "/admin/nodes/%d/delete" .ID) "Tone" "danger" "Confirm" (printf "确定删除节点「%s」？已部署的部署位会在下次部署时从服务器移除。" .Name)))
+                      )}}
                     </div>
                     <div class="w-100 d-lg-none m-0"></div>
                     <div class="col-12 col-lg-3 small align-self-center">
@@ -90,7 +59,7 @@
                             <span class="d-lg-none">{{template "inboundBadge" .}}</span>
                             {{template "placementCell" (dict "N" . "Sum" $ps "Briefs" $br "Pointed" (and $fo $pt) "Rounds" $.ProbeFailRounds)}}
                             {{if and $on.Reported (gt $on.Accounts 0)}}<span class="d-lg-none text-secondary">{{template "nodeOnline" $on}}</span>{{end}}
-                            {{if .OutName}}<span class="d-lg-none d-inline-flex align-items-center gap-1 min-w-0 text-secondary"><svg class="coss-icon flex-shrink-0" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" (deref .OutID)) $.PageURL}}">{{.OutName}}</a></span>{{end}}
+                            {{if .OutName}}<span class="d-lg-none d-inline-flex align-items-center gap-1 min-w-0 text-secondary"><svg class="coss-icon flex-shrink-0" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#corner-down-right"></use></svg>{{template "deployDot" .OutStatus}}<a class="text-secondary text-truncate" href="{{navURL (printf "/admin/nodes/%d/edit" (deref .OutID)) $.PageURL}}">{{.OutName}}</a></span>{{end}}
                         </div>
                     </div>
                     <div class="col-lg-2 small d-none d-lg-block">{{if $on.Reported}}{{template "nodeOnline" $on}}{{else if $on.Text}}{{$on.Text}}{{else}}<span class="text-secondary">无</span>{{end}}</div>
@@ -99,20 +68,20 @@
             </div>
         </div>
         {{else}}
-        <div class="list-group-item text-center text-secondary py-4">暂无节点</div>
+        <div class="list-group-item text-center text-secondary py-4">{{if or .Q .Type .TagID .Status}}没有符合条件的节点 <a href="/admin/nodes">清除筛选</a>{{else}}暂无节点{{end}}</div>
         {{end}}
     </div>
-    <div class="card-footer d-flex">{{template "pager" .}}</div>
+    {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}
 </div>
 
 <div class="fixed-bottom p-3 d-none safe-bottom" id="nodeBatchBar" data-batch-kind="node">
   <div class="card shadow mx-auto node-batch-card"><div class="card-body d-flex align-items-center gap-2 py-2">
     <span class="me-auto text-nowrap">已选 <strong data-batch-count>0</strong><span class="d-none d-sm-inline"> 个节点（仅本页）</span></span>
-    <form method="post" action="/admin/nodes/batch-deploy" data-batch-form data-confirm="将部署以下节点的待部署项，确定？"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-outline-primary text-nowrap" type="submit" aria-label="部署" title="部署"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg><span class="d-none d-sm-inline">部署</span></button></form>
-    <button type="button" class="btn btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#batchTagsModal" aria-label="标签" title="标签"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#tag"></use></svg><span class="d-none d-sm-inline">标签</span></button>
-    <button type="button" class="btn btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#batchPlacementsModal" aria-label="部署位" title="部署位"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#server"></use></svg><span class="d-none d-sm-inline">部署位</span></button>
+    <form method="post" action="/admin/nodes/batch-deploy" data-batch-form data-confirm="将部署以下节点的待部署项，确定？"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-outline-primary text-nowrap" type="submit" aria-label="部署" title="部署"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#rocket"></use></svg><span class="d-none d-sm-inline">部署</span></button></form>
+    <button type="button" class="btn btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#batchTagsModal" aria-label="标签" title="标签"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#tag"></use></svg><span class="d-none d-sm-inline">标签</span></button>
+    <button type="button" class="btn btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#batchPlacementsModal" aria-label="部署位" title="部署位"><svg class="coss-icon me-sm-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#server"></use></svg><span class="d-none d-sm-inline">部署位</span></button>
     <div class="dropup">
-      <button type="button" class="btn btn-outline-secondary text-nowrap" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多批量操作" title="更多"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots"></use></svg></button>
+      <button type="button" class="btn btn-outline-secondary text-nowrap" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多批量操作" title="更多"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#dots"></use></svg></button>
       <div class="dropdown-menu dropdown-menu-end">
         <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#batchFailoverModal">手动切换</button>
         <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#batchPortsModal">重新分配端口</button>

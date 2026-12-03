@@ -124,12 +124,6 @@ func (s *Server) accountList(w http.ResponseWriter, r *http.Request) {
 			d["UserFilterName"] = u.Email
 		}
 	}
-	pending, err := store.PendingDeployServers(r.Context(), s.DB)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	d["PendingServers"] = len(pending)
 	ids := make([]int64, len(list))
 	for i, a := range list {
 		ids[i] = a.ID
@@ -139,6 +133,18 @@ func (s *Server) accountList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	defs, err := countTabs([]tabDef{{"全部", "", false, 0}, {"有效", "active", false, 0}, {"即将到期", "expiring", true, 0}, {"已过期", "expired", true, 0}, {"已禁用", "disabled", false, 0}},
+		func(v string) (int, error) {
+			cf := filter
+			cf.Status = v
+			_, n, err := store.AccountList(r.Context(), s.DB, cf, 1, 1)
+			return n, err
+		})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	d["Tabs"] = statusTabs(r.URL.Query(), "status", defs)
 	d["Tags"], d["TagFilter"], d["NoNodes"] = tags, tagParam, noNodes
 	d["Filtered"] = q != "" || status != "" || onlineFilter != "" || userID > 0 || tagID != 0
 	d["SortLast"], d["SortTo"], d["SortUsed"] = sortHeader(r.URL.Query(), "last_online", sort, asc), sortHeader(r.URL.Query(), "to_date", sort, asc), sortHeader(r.URL.Query(), "used", sort, asc)
@@ -186,12 +192,6 @@ func (s *Server) accountFormPage(w http.ResponseWriter, r *http.Request, status 
 			return
 		}
 		d["Recent"] = recent
-		if pending, err := s.accountPendingServers(r, f.ID, nil); err != nil {
-			s.fail(w, r, err)
-			return
-		} else {
-			d["PendingServers"] = len(pending)
-		}
 		if len(recent) > 0 {
 			where := recent[0].NodeName
 			if where == "" {

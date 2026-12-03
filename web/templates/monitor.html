@@ -1,7 +1,7 @@
 {{define "content"}}
 {{if not .Enabled}}<div class="alert alert-info">暂无监控 agent 上报；可通过维护脚本安装主机监控 agent，或使用 <code>AIROPSCAT_MONITOR_SERVERS</code> 启用 SSH 采集。</div>{{end}}
 <div class="card sheet">
-  <div class="card-header"><form method="get" class="d-flex gap-2 w-100" style="max-width:420px"><input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="名称 / IP" aria-label="搜索"><button class="btn btn-outline-secondary" type="submit">搜索</button></form></div>
+  <div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "名称 / IP" "Clear" "/admin/monitor")}}</div>
   <div class="table-responsive"><table class="table table-vcenter card-table">
     <thead><tr><th>服务器</th><th class="d-none d-md-table-cell">CPU</th><th class="d-none d-md-table-cell">内存</th><th class="d-none d-md-table-cell">磁盘</th><th class="d-none d-md-table-cell">网速</th><th class="d-none d-md-table-cell">本期流量</th><th class="d-none d-md-table-cell">在线</th><th class="d-none d-md-table-cell">sing-box</th><th class="d-none d-md-table-cell">最近上报</th></tr></thead>
     <tbody>{{range .List}}<tr>
@@ -15,7 +15,7 @@
       <td class="d-none d-md-table-cell">{{.CPUText}}</td><td class="d-none d-md-table-cell">{{.MemText}}</td><td class="d-none d-md-table-cell">{{.DiskText}}</td><td class="d-none d-md-table-cell text-nowrap">{{.RateText}}</td>
       <td class="d-none d-md-table-cell" style="min-width:12rem"><div class="d-flex justify-content-between gap-2 text-nowrap"><span>{{.UsageText}}</span>{{if .UsagePctText}}<span class="{{if ge .UsagePct 85}}text-red{{else}}text-secondary{{end}}">{{.UsagePctText}}</span>{{end}}</div>{{if and .BandwidthGB .HasVnstat}}<div class="progress progress-sm mt-1"><div class="progress-bar{{if ge .UsagePct 85}} bg-red{{end}}" style="width:{{.UsagePct}}%" role="progressbar" aria-label="本期流量用量" aria-valuenow="{{.UsagePct}}" aria-valuemin="0" aria-valuemax="100"></div></div>{{end}}{{if .PeriodText}}<div class="text-secondary small text-nowrap mt-1">{{.PeriodText}}</div>{{end}}</td>
       <td class="d-none d-md-table-cell text-nowrap">{{.Online}}</td><td class="d-none d-md-table-cell text-nowrap{{if eq .SingboxText "已停止"}} text-red{{end}}">{{.SingboxText}}</td><td class="d-none d-md-table-cell text-secondary small">{{if .Sampled}}{{.Sampled}}{{if .Stale}} <span class="badge bg-yellow-lt">陈旧</span>{{end}}{{else}}暂无{{end}}</td>
-    </tr>{{else}}<tr><td colspan="9" class="text-center text-secondary py-4">暂无服务器</td></tr>{{end}}</tbody></table></div>
-  <div class="card-footer d-flex">{{template "pager" .}}</div>
+    </tr>{{else}}{{template "emptyRow" (dict "Cols" 9 "Label" "服务器" "Filtered" .Q "Clear" "/admin/monitor")}}{{end}}</tbody></table></div>
+  {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}
 </div>
 {{end}}

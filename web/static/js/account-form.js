@@ -15,7 +15,7 @@ window.AirOpsPage.register(function(){
  function gen(){var c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789',a=new Uint32Array(12);crypto.getRandomValues(a);return Array.from(a,function(n){return c[n%c.length];}).join('');}
  if(pw){if(!pw.value){pw.value=gen();}var g=document.querySelector('[data-gen-password]');g.addEventListener('click',function(){pw.value=gen();});}
  var gu=document.querySelector('[data-gen-uuid]');
- if(gu){gu.addEventListener('click',function(){if(!confirm('重新生成 UUID 后，客户端需更新配置，保存后相关节点需重新部署。继续？'))return;
+ if(gu){gu.addEventListener('click',async function(){if(!await window.AirOpsConfirm.ask('重新生成 UUID 后，客户端需更新配置，保存后相关节点需重新部署。继续？',{anchor:gu}))return;
   var b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;
   var h=Array.from(b,function(n){return n.toString(16).padStart(2,'0');}).join('');
   document.querySelector('#uuid').value=h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);});}
@@ -74,9 +74,9 @@ window.AirOpsPage.register(function(){
   rec.addEventListener('change',sync);sync();}
  // 编辑时改流量周期类型会立即开始新周期，保存前确认（兼容 select 与 radio 分段组）
  var period=document.querySelector('[data-period-original]');
- if(period){period.closest('form').addEventListener('submit',function(e){
+ if(period){window.AirOpsConfirm.guard(period.closest('form'),function(){
   var cur=period.tagName==='SELECT'?period.value:(period.querySelector('input[name="period_type"]:checked')||{}).value;
-  if(!e.defaultPrevented&&cur&&cur!==period.dataset.periodOriginal&&!confirm('修改流量周期类型将从现在开始新周期，本期已用流量清零（原周期保留在历史中）。继续？')){e.preventDefault();}
+  return cur&&cur!==period.dataset.periodOriginal?'修改流量周期类型将从现在开始新周期，本期已用流量清零（原周期保留在历史中）。':'';
  });}
  // 按所选标签统计可用节点（标签并集），为 0 时保存前二次确认
  var hint=document.querySelector('[data-tag-nodes]');
@@ -84,5 +84,5 @@ window.AirOpsPage.register(function(){
   function count(){var ids=new Set();form.querySelectorAll('[data-tag-id]').forEach(function(p){if(p.querySelector('input[name=tags]').checked){(p.dataset.nodeIds||'').split(' ').filter(Boolean).forEach(function(id){ids.add(id);});}});return ids.size;}
   function show(){var n=count();hint.textContent=n?'将可用 '+n+' 个节点':'未匹配任何可用节点，客户订阅将为空';hint.classList.toggle('text-danger',!n);}
   form.addEventListener('change',function(e){if(e.target.name==='tags'){show();}});show();
-  form.addEventListener('submit',function(e){if(!count()&&!confirm('所选标签未匹配任何可用节点，客户订阅将为空。仍要保存？')){e.preventDefault();}});}
+  window.AirOpsConfirm.guard(form,function(){return count()?'':'所选标签未匹配任何可用节点，客户订阅将为空。';});}
 });

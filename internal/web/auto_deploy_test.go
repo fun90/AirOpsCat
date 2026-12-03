@@ -180,7 +180,7 @@ func TestAutoDeployOffKeepsManualHints(t *testing.T) {
 	if !strings.Contains(location(w), "强制部署相关服务器后生效") {
 		t.Fatal(location(w))
 	}
-	if page := do(h, "GET", "/admin/routes", nil, c, nil).Body.String(); !strings.Contains(page, "变更需强制部署相关服务器后生效") {
+	if page := do(h, "GET", "/admin/routes", nil, c, nil).Body.String(); !strings.Contains(page, "需手动强制部署相关服务器后生效") {
 		t.Fatal("关闭时路由规则页应提示手动强制部署")
 	}
 	if jobCount(s) != jobs {
@@ -208,7 +208,7 @@ func TestAccountBatchHandlersAndRenewModal(t *testing.T) {
 	if loc := location(w); !strings.HasPrefix(loc, "/admin/accounts?msg=") {
 		t.Fatal("续期不应跳转到表单中的其它地址", loc)
 	}
-	if page = do(h, "GET", "/admin/accounts", nil, c, nil).Body.String(); !strings.Contains(page, `data-renew-cents="3000" data-renew-method="WeChat" data-renew-months-last="1"`) {
+	if page = do(h, "GET", "/admin/accounts", nil, c, nil).Body.String(); !strings.Contains(page, `data-renew-cents="3000"`) || !strings.Contains(page, `data-renew-method="WeChat" data-renew-months-last="1"`) {
 		t.Fatal("续期弹窗应带出最近一笔流水")
 	}
 	// 批量续期：记账需金额与付款方式

@@ -12,7 +12,7 @@
                 <form method="post" action="/login" autocomplete="on">
                     <div class="mb-3">
                         <label class="form-label" for="email">邮箱</label>
-                        <input type="email" class="form-control" id="email" name="email" value="{{.Email}}" required autofocus autocomplete="username">
+                        <input type="email" class="form-control" id="email" name="email" value="{{.Email}}" spellcheck="false" autocapitalize="off" required autofocus autocomplete="username">
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="password">密码</label>

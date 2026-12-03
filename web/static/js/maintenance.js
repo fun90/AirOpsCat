@@ -68,14 +68,18 @@ if (form) {
     });
     if ('maintenanceInit' in form.dataset) form.querySelector('[data-maintenance-select="init"]').click();
     let running = false;
+    let confirming = false;
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (running || !form.reportValidity()) return;
+        if (running || confirming || !form.reportValidity()) return;
         const selected = scripts.filter(input => input.checked).sort((a, b) => a.value.localeCompare(b.value));
         if (!selected.length) { result.textContent = '请至少选择一个脚本。'; return; }
         const server = form.elements.server_id;
         const targets = [...server.selectedOptions].map(option => ({ id: option.value, label: option.textContent }));
-        if (!confirm(`将在 ${targets.length} 台服务器上各按顺序执行 ${selected.length} 个脚本，确定？\n${targets.map(t => t.label).join('\n')}`)) return;
+        confirming = true;
+        const ok = await window.AirOpsConfirm.ask(`将在 ${targets.length} 台服务器上各按顺序执行 ${selected.length} 个脚本，确定？\n${targets.map(t => t.label).join('\n')}`, { danger: true, ok: '执行', anchor: event.submitter });
+        confirming = false;
+        if (!ok || running) return;
         running = true;
         document.body.dataset.navigationNative = '';
         const common = { csrf: form.elements.csrf.value, public_key: publicKey.value, acme_email: acmeEmail.value, confirm: 'run' };

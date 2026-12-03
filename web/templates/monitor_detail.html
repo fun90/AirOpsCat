@@ -1,4 +1,4 @@
-{{define "actions"}}<a href="{{.EditReturn}}" class="btn btn-outline-secondary">返回</a>{{end}}
+{{define "back"}}{{template "backLink" .EditReturn}}{{end}}
 {{define "content"}}{{with .Server}}
 <div class="row g-3 mb-3">
   <div class="col-4 col-lg-2"><div class="card h-100"><div class="card-body"><div class="text-secondary">CPU</div><div class="h2 mb-0">{{.CPUText}}</div></div></div></div>
@@ -12,6 +12,6 @@
 {{end}}
 <div class="row g-3">{{range .Charts}}
   <div class="col-12 col-md-6"><div class="card"><div class="card-header"><h2 class="card-title">{{.Title}}（最近 24 小时）</h2><div class="ms-auto text-secondary text-nowrap">当前 {{.Last}}</div></div>
-    <div class="card-body"><svg viewBox="0 0 300 80" class="w-100" style="height:120px" role="img" aria-label="{{.Title}}趋势" preserveAspectRatio="none"><line x1="0" y1="2" x2="300" y2="2" stroke="currentColor" opacity=".15"/><line x1="0" y1="78" x2="300" y2="78" stroke="currentColor" opacity=".15"/>{{if .Points}}<polyline points="{{.Points}}" fill="none" stroke="var(--coss-info)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>{{end}}</svg>{{if not .Points}}<div class="text-secondary small text-center">采样不足，暂无趋势</div>{{end}}</div></div></div>
+    <div class="card-body"><svg viewBox="0 0 300 80" class="w-100 monitor-chart" role="img" aria-label="{{.Title}}趋势" preserveAspectRatio="none"><line x1="0" y1="2" x2="300" y2="2" stroke="currentColor" opacity=".15"/><line x1="0" y1="78" x2="300" y2="78" stroke="currentColor" opacity=".15"/>{{if .Points}}<polyline points="{{.Points}}" fill="none" stroke="var(--coss-info)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>{{end}}</svg>{{if not .Points}}<div class="text-secondary small text-center">采样不足，暂无趋势</div>{{end}}</div></div></div>
 {{end}}</div>
 {{end}}

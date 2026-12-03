@@ -1,25 +1,24 @@
-{{define "actions"}}<a href="{{navURL "/admin/routes/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>新增规则</a>{{end}}
+{{define "actions"}}<a href="{{navURL "/admin/routes/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增规则</a>{{end}}
 {{define "content"}}
-<div class="alert alert-info">{{if $.AutoDeploy}}变更保存后自动提交相关服务器的后台部署。{{else}}变更需强制部署相关服务器后生效。{{end}}</div>
+{{$back := printf "/admin/routes%s" (or (and .Query (printf "?%s" .Query)) "")}}
+{{$deploy := "删除后自动部署相关服务器。"}}{{if not .AutoDeploy}}{{$deploy = "需手动强制部署相关服务器后生效。"}}{{end}}
 <div class="card sheet">
-<div class="card-header"><form method="get" class="d-flex gap-2 w-100"><input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="名称 / 类型 / 规则值 / 落地 / 备注" aria-label="搜索规则"><button class="btn btn-outline-secondary" type="submit">搜索</button></form></div>
-<div class="table-responsive"><table class="table table-vcenter card-table table-fixed">
-<thead><tr><th>名称 / 摘要</th><th class="d-none d-md-table-cell">落地 / 服务器</th><th class="d-none d-md-table-cell">状态</th><th class="col-actions"><span class="visually-hidden">操作</span></th></tr></thead>
+<div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "名称 / 类型 / 规则值 / 落地 / 备注" "Clear" "/admin/routes")}}</div>
+<div class="table-responsive"><table class="table table-vcenter card-table">
+<thead><tr><th>名称 / 摘要</th><th class="d-none d-md-table-cell">落地 / 服务器</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
 <tbody>{{range .List}}
 <tr><td class="text-break text-wrap">
-<a href="{{navURL (printf "/admin/routes/%d/edit" .ID) $.PageURL}}" class="fw-medium">{{.Name}}</a>
+<div class="d-flex flex-wrap align-items-center gap-2"><a href="{{navURL (printf "/admin/routes/%d/edit" .ID) $.PageURL}}" class="fw-medium">{{.Name}}</a>{{if not .Enabled}}<span class="badge bg-secondary-lt">已禁用</span>{{end}}</div>
 <div class="text-secondary small mt-1">{{.RuleType}}：{{.Summary}}</div>
-<div class="d-md-none mt-1">{{if .Enabled}}<span class="badge bg-green-lt">启用</span>{{else}}<span class="badge bg-secondary-lt">停用</span>{{end}} <span class="text-secondary small">{{.ServerCount}} 台服务器</span></div>
+<div class="d-md-none d-flex flex-wrap column-gap-2 text-secondary small mt-1"><span>{{.OutboundName}}</span><span>{{.ServerCount}} 台服务器</span></div>
 </td>
 <td class="d-none d-md-table-cell text-break">{{.OutboundName}}<div class="text-secondary small">{{.ServerCount}} 台服务器</div></td>
-<td class="d-none d-md-table-cell">{{if .Enabled}}<span class="badge bg-green-lt">启用</span>{{else}}<span class="badge bg-secondary-lt">停用</span>{{end}}</td>
-<td class="text-nowrap"><div class="d-none d-md-flex gap-1"><a class="btn btn-sm" href="{{navURL (printf "/admin/routes/%d/edit" .ID) $.PageURL}}">编辑</a><form method="post" action="/admin/routes/{{.ID}}/toggle"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="back" value="/admin/routes{{if $.Query}}?{{$.Query}}{{end}}"><input type="hidden" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}"><button type="submit" class="btn btn-sm btn-outline-secondary">{{if .Enabled}}停用{{else}}启用{{end}}</button></form><form method="post" action="/admin/routes/{{.ID}}/delete" data-confirm="{{if $.AutoDeploy}}确定删除该规则？删除后自动部署相关服务器。{{else}}确定删除该规则？请手动强制部署相关服务器上的节点后生效。{{end}}" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="back" value="/admin/routes{{if $.Query}}?{{$.Query}}{{end}}"><button type="submit" class="btn btn-sm btn-outline-danger">删除</button></form></div>
-<div class="dropdown d-md-none"><button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多操作" title="更多操作"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots-vertical"></use></svg></button><div class="dropdown-menu dropdown-menu-end">
-<a class="dropdown-item" href="{{navURL (printf "/admin/routes/%d/edit" .ID) $.PageURL}}">编辑</a>
-<form method="post" action="/admin/routes/{{.ID}}/toggle"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="back" value="/admin/routes{{if $.Query}}?{{$.Query}}{{end}}"><input type="hidden" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}"><button type="submit" class="dropdown-item">{{if .Enabled}}停用{{else}}启用{{end}}</button></form>
-<form method="post" action="/admin/routes/{{.ID}}/delete" data-confirm="{{if $.AutoDeploy}}确定删除该规则？删除后自动部署相关服务器。{{else}}确定删除该规则？请手动强制部署相关服务器上的节点后生效。{{end}}" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="back" value="/admin/routes{{if $.Query}}?{{$.Query}}{{end}}"><button type="submit" class="dropdown-item text-danger">删除</button></form>
-</div></div></td></tr>
-{{else}}<tr><td colspan="4" class="text-center text-secondary py-4">暂无路由规则</td></tr>{{end}}</tbody></table></div>
-<div class="card-footer d-flex">{{template "pager" .}}</div>
+<td>{{template "rowActions" (rowActions $.CSRF
+  (when .Enabled (act "post" "禁用" (printf "/admin/routes/%d/toggle" .ID) "Icon" "eye-off" "Fields" (dict "back" $back "enabled" "0") "Confirm" (printf "确定禁用规则「%s」？%s" .Name (or (and $.AutoDeploy "禁用后自动部署相关服务器。") "需手动强制部署相关服务器后生效。"))))
+  (when (not .Enabled) (act "post" "启用" (printf "/admin/routes/%d/toggle" .ID) "Icon" "eye" "Fields" (dict "back" $back "enabled" "1")))
+  (act "post" "删除" (printf "/admin/routes/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Fields" (dict "back" $back) "Confirm" (printf "确定删除规则「%s」？%s" .Name $deploy))
+)}}</td></tr>
+{{else}}{{template "emptyRow" (dict "Cols" 3 "Label" "路由规则" "Filtered" .Q "Clear" "/admin/routes")}}{{end}}</tbody></table></div>
+{{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}
 </div>
 {{end}}

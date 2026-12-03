@@ -1,0 +1,48 @@
+{{/* 公共页面片段；规则见 docs/ui.md「页面模式」。 */}}
+
+{{/* 页头返回：页面定义 {{define "back"}}{{template "backLink" .EditReturn}}{{end}}，layout 渲染在标题左侧。 */}}
+{{define "backLink"}}<a href="{{.}}" class="btn btn-icon btn-ghost-secondary page-back" aria-label="返回" title="返回"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#arrow-left"></use></svg></a>{{end}}
+
+{{/* 编辑页保存栏：参数 Back（取消返回地址，为空时不显示取消）、New（新建页，主按钮为「创建」）、Label（可选，覆盖主按钮文案）、
+     Extra（可选，dict Label/Name/Value 的次要提交按钮，显示在主按钮左侧）、
+     Class（可选，追加的类；表单跨多张卡片时用 form-actions-standalone 单独成条）。主按钮排在 DOM 首位，回车提交走主按钮。放在表单卡片末尾。 */}}
+{{define "formActions"}}<div class="card-footer form-actions{{with .Class}} {{.}}{{end}}"><button type="submit" class="btn btn-primary">{{with .Label}}{{.}}{{else}}{{if .New}}创建{{else}}保存{{end}}{{end}}</button>{{with .Extra}}<button type="submit" class="btn form-actions-extra" name="{{.Name}}" value="{{.Value}}">{{.Label}}</button>{{end}}{{with .Back}}<a href="{{.}}" class="btn btn-link form-actions-cancel">取消</a>{{end}}</div>{{end}}
+
+{{/* 危险操作卡片中的一行：参数 A（act 构造的操作）、Hint（说明）、CSRF。整张卡片写法：
+     <div class="card danger-card"><div class="card-header"><h2 class="card-title text-danger">危险操作</h2></div><div class="card-body">{{template "dangerRow" …}}…</div></div> */}}
+{{define "dangerRow"}}<div class="danger-row"><div><div class="fw-medium">{{.A.Label}}</div>{{with .Hint}}<div class="form-hint mt-0">{{.}}</div>{{end}}</div>{{template "rowActionButton" (dict "A" .A "CSRF" .CSRF "Compact" false)}}</div>{{end}}
+
+{{/* 筛选栏：<form method="get" class="filter-bar" data-auto-submit> 内放 .filter-search（搜索框 + filterToggle）与 .filter-more（筛选下拉，id 与 filterToggle 对应）。
+     filterToggle 参数：ID、Open（有筛选条件时展开）；filterClear 参数：清除筛选后的地址。 */}}
+{{define "filterToggle"}}<button class="btn btn-icon d-md-none flex-shrink-0" type="button" data-bs-toggle="collapse" data-bs-target="#{{.ID}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}" aria-controls="{{.ID}}" aria-label="更多筛选" title="更多筛选"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#chevron-down"></use></svg></button>{{end}}
+{{define "filterClear"}}<a href="{{.}}" class="btn btn-link filter-clear">清除</a>{{end}}
+
+{{/* 行操作：{{template "rowActions" (rowActions $.CSRF (act ...) ...)}}，分组规则见 internal/web/row_actions.go。 */}}
+{{define "rowActions"}}<div class="row-actions">
+{{- range .Inline}}<div class="{{if not $.Compact}}d-none d-md-block{{end}}">{{template "rowActionButton" (dict "A" . "CSRF" $.CSRF "Compact" $.Compact)}}</div>{{end}}
+{{- if .Menu}}<div class="dropdown"><button class="btn btn-sm btn-ghost-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多操作" title="更多操作"><svg class="coss-icon d-md-none" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#dots-vertical"></use></svg><span class="d-none d-md-inline-flex align-items-center">更多<svg class="coss-icon ms-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#chevron-down"></use></svg></span></button><div class="dropdown-menu dropdown-menu-end">
+{{- range $i, $a := .Menu}}{{if eq $i $.Divider}}<div class="dropdown-divider"></div>{{end}}{{template "rowActionItem" (dict "A" $a "CSRF" $.CSRF "MobileOnly" (and (eq $i 0) (len $.Inline)))}}{{end -}}
+</div></div>{{end -}}
+</div>{{end}}
+
+{{/* 平铺按钮：Compact 时移动端只显示图标（无图标则显示文字）。 */}}
+{{define "rowActionButton"}}{{$a := .A}}{{$cls := "btn btn-sm"}}{{if eq $a.Tone "danger"}}{{$cls = "btn btn-sm btn-outline-danger"}}{{else if eq $a.Tone "warn"}}{{$cls = "btn btn-sm btn-outline-warning"}}{{end}}{{$icon := and .Compact $a.Icon}}
+{{- if eq $a.Kind "post"}}<form method="post" action="{{$a.URL}}"{{with $a.Confirm}} data-confirm="{{.}}"{{if $a.Tone}} data-confirm-danger{{end}}{{end}}><input type="hidden" name="csrf" value="{{.CSRF}}">{{range $k, $v := $a.Fields}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}<button type="submit" class="{{$cls}}"{{if $icon}} aria-label="{{$a.Label}}" title="{{$a.Label}}"{{end}}{{if $a.Disabled}} disabled{{end}}{{$a.Attrs}}>{{template "rowActionLabel" (dict "A" $a "Icon" $icon)}}</button></form>
+{{- else if eq $a.Kind "modal"}}<button type="button" class="{{$cls}}" data-bs-toggle="modal" data-bs-target="{{$a.URL}}"{{if $icon}} aria-label="{{$a.Label}}" title="{{$a.Label}}"{{end}}{{if $a.Disabled}} disabled{{end}}{{$a.Attrs}}>{{template "rowActionLabel" (dict "A" $a "Icon" $icon)}}</button>
+{{- else}}<a class="{{$cls}}" href="{{$a.URL}}"{{if $a.Blank}} target="_blank" rel="noopener"{{end}}{{if $icon}} aria-label="{{$a.Label}}" title="{{$a.Label}}"{{end}}{{$a.Attrs}}>{{template "rowActionLabel" (dict "A" $a "Icon" $icon)}}</a>{{end}}{{end}}
+{{define "rowActionLabel"}}{{if .Icon}}<svg class="coss-icon d-md-none" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#{{.A.Icon}}"></use></svg><span class="d-none d-md-inline">{{.A.Label}}</span>{{else}}{{.A.Label}}{{end}}{{end}}
+
+{{/* 菜单项：MobileOnly 用于已在 PC 平铺的首个操作。 */}}
+{{define "rowActionItem"}}{{$a := .A}}{{$cls := "dropdown-item"}}{{if eq $a.Tone "danger"}}{{$cls = "dropdown-item text-danger"}}{{else if eq $a.Tone "warn"}}{{$cls = "dropdown-item text-warning"}}{{end}}{{if .MobileOnly}}{{$cls = printf "%s d-md-none" $cls}}{{end}}
+{{- if eq $a.Kind "post"}}<form method="post" action="{{$a.URL}}"{{with $a.Confirm}} data-confirm="{{.}}"{{if $a.Tone}} data-confirm-danger{{end}}{{end}}><input type="hidden" name="csrf" value="{{.CSRF}}">{{range $k, $v := $a.Fields}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}<button type="submit" class="{{$cls}}"{{if $a.Disabled}} disabled{{end}}{{$a.Attrs}}>{{$a.Label}}</button></form>
+{{- else if eq $a.Kind "modal"}}<button type="button" class="{{$cls}}" data-bs-toggle="modal" data-bs-target="{{$a.URL}}"{{if $a.Disabled}} disabled{{end}}{{$a.Attrs}}>{{$a.Label}}</button>
+{{- else}}<a class="{{$cls}}" href="{{$a.URL}}"{{if $a.Blank}} target="_blank" rel="noopener"{{end}}{{$a.Attrs}}>{{$a.Label}}</a>{{end}}{{end}}
+
+{{/* 列表空状态行：参数 Cols、Label（如「用户」）、Filtered、Clear（清除筛选地址）。 */}}
+{{define "emptyRow"}}<tr><td colspan="{{.Cols}}" class="text-center text-secondary py-4">{{if .Filtered}}没有符合条件的{{.Label}} <a href="{{.Clear}}">清除筛选</a>{{else}}暂无{{.Label}}{{end}}</td></tr>{{end}}
+
+{{/* 只含搜索框的筛选栏：参数 Q、Placeholder、Clear、Hidden（可选，额外隐藏字段 dict）。 */}}
+{{define "searchBar"}}<form method="get" class="filter-bar" data-auto-submit>{{range $k, $v := .Hidden}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}<div class="filter-search"><input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="{{.Placeholder}}" aria-label="搜索"></div>{{if .Q}}{{template "filterClear" .Clear}}{{end}}</form>{{end}}
+
+{{/* 状态标签页：参数为 []statusTab（internal/web/status_tabs.go），放在列表卡片的 card-header。 */}}
+{{define "statusTabs"}}<ul class="nav nav-tabs card-header-tabs flex-nowrap overflow-x-auto text-nowrap">{{range .}}<li class="nav-item"><a class="nav-link{{if .Active}} active{{end}}" href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}{{if .Count}}<span class="badge ms-1 {{if .Alert}}bg-yellow-lt{{else}}bg-secondary-lt{{end}}">{{.Count}}</span>{{end}}</a></li>{{end}}</ul>{{end}}

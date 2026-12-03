@@ -39,10 +39,11 @@ func (s *Server) bindingPage(w http.ResponseWriter, r *http.Request) {
 		d["EditReturn"] = back
 	}
 	d["Self"] = self.String()
-	d["EditBase"] = "?edit="
+	d["EditBase"], d["NewURL"] = "?edit=", "?new=1"
 	if self.RawQuery != "" {
-		d["EditBase"] = "?" + self.RawQuery + "&edit="
+		d["EditBase"], d["NewURL"] = "?"+self.RawQuery+"&edit=", "?"+self.RawQuery+"&new=1"
 	}
+	d["New"] = r.URL.Query().Get("new") == "1"
 	if editID, _ := strconv.ParseInt(r.URL.Query().Get("edit"), 10, 64); editID > 0 {
 		for _, b := range list {
 			if b.ID == editID {

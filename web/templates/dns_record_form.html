@@ -1,8 +1,8 @@
-{{define "actions"}}<a href="{{.EditReturn}}" class="btn btn-outline-secondary">返回</a>{{end}}
+{{define "back"}}{{template "backLink" .EditReturn}}{{end}}
 {{define "content"}}{{with .Form}}
-<form method="post" action="/admin/domains/{{.DomainID}}/records{{if .ID}}/{{.ID}}{{end}}" class="card"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<form method="post" action="/admin/domains/{{.DomainID}}/records{{if .ID}}/{{.ID}}{{end}}" class="card form-narrow"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 {{template "editReturnField" $}}
-<div class="card-body">{{if $.FormErr}}<div class="alert alert-danger" role="alert">{{$.FormErr}}</div>{{end}}<div class="alert alert-info">保存只改本地，需在记录列表推送。</div><div class="row g-3">
+<div class="card-body">{{if $.FormErr}}<div class="alert alert-danger" role="alert">{{$.FormErr}}</div>{{end}}<div class="row g-3">
 <div class="col-12 col-md-6"><label for="name" class="form-label required">记录名</label><div class="input-group"><input id="name" name="name" class="form-control" value="{{.Name}}" placeholder="@ 根域名，* 通配符" required><span class="input-group-text">.{{$.Domain.Domain}}</span></div></div>
 <div class="col-12 col-md-6"><label for="content" class="form-label required">IPv4 地址</label><input id="content" name="content" class="form-control" value="{{.Content}}" required></div>
 <div class="col-6 col-md-3"><span class="form-label">TTL</span><div>120 秒</div><div class="form-hint">启用 Cloudflare 代理时为自动</div></div>
@@ -10,5 +10,5 @@
 {{if .Subscriptions}}<div class="col-12"><div class="form-hint">关联账户订阅：{{range .Subscriptions}}<a href="{{navURL (printf "/admin/accounts/%d/edit" .AccountID) $.PageURL}}">{{if .Remark}}{{.Remark}}{{else}}{{.AccountNo}}{{end}}</a> {{end}}</div></div>{{end}}
 <div class="col-12 col-md-6"><label for="remark" class="form-label">备注</label><input id="remark" name="remark" maxlength="255" class="form-control" value="{{.Remark}}"></div>
 <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" name="proxied" value="1"{{if .Proxied}} checked{{end}}><span class="form-check-label">经 Cloudflare 代理（橙云）</span></label></div>
-</div></div><div class="card-footer text-end"><a href="{{$.EditReturn}}" class="btn btn-link">取消</a><button type="submit" class="btn btn-primary">保存</button></div></form>
+</div></div>{{template "formActions" (dict "Back" $.EditReturn "New" (not .ID))}}</form>
 {{end}}{{end}}

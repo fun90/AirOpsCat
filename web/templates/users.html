@@ -1,14 +1,10 @@
-{{define "actions"}}<a href="{{navURL "/admin/users/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>新增用户</a>{{end}}
+{{define "actions"}}<a href="{{navURL "/admin/users/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增用户</a>{{end}}
 {{define "content"}}
 <div class="card sheet">
-    <div class="card-header">
-        <form method="get" class="d-flex gap-2 w-100" style="max-width: 420px" onchange="this.requestSubmit()">
-            <input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="邮箱 / 昵称 / 备注名 / 备注" aria-label="搜索">
-        </form>
-    </div>
+    <div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "邮箱 / 昵称 / 备注名 / 备注" "Clear" "/admin/users")}}</div>
     <div class="table-responsive">
         <table class="table table-vcenter card-table">
-            <thead><tr><th class="d-none d-md-table-cell">ID</th><th>邮箱</th><th class="d-none d-md-table-cell">昵称</th><th class="d-none d-md-table-cell">备注名</th><th class="d-none d-md-table-cell">角色</th><th class="d-none d-md-table-cell">状态</th><th class="w-1"></th></tr></thead>
+            <thead><tr><th class="d-none d-md-table-cell">ID</th><th>邮箱</th><th class="d-none d-md-table-cell">昵称</th><th class="d-none d-md-table-cell">备注名</th><th class="d-none d-md-table-cell">角色</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
             <tbody>
             {{range .List}}
             <tr>
@@ -16,37 +12,21 @@
                 <td class="text-break">
                     <div class="d-flex align-items-center gap-2 min-w-0">
                         <a href="{{navURL (printf "/admin/users/%d/edit" .ID) $.PageURL}}" class="fw-medium text-truncate">{{.Email}}</a>
-                        <span class="badge bg-blue-lt d-md-none flex-shrink-0">{{.Role}}</span>
-                        {{if .Disabled}}<span class="badge bg-secondary-lt d-md-none flex-shrink-0">已禁用</span>{{else}}<span class="badge bg-green-lt d-md-none flex-shrink-0">启用</span>{{end}}
+                        {{if .Disabled}}<span class="badge bg-secondary-lt flex-shrink-0">已禁用</span>{{end}}
                     </div>
-                    {{if or .NickName .RemarkName .Remark}}<div class="d-md-none d-flex flex-wrap align-items-center column-gap-2 row-gap-1 small text-secondary mt-1">{{if .NickName}}<span>{{.NickName}}</span>{{end}}{{if .RemarkName}}<span>{{.RemarkName}}</span>{{end}}{{if .Remark}}<span class="text-truncate">{{.Remark}}</span>{{end}}</div>{{end}}
+                    <div class="d-md-none d-flex flex-wrap align-items-center column-gap-2 row-gap-1 small text-secondary mt-1"><span>{{.Role}}</span>{{if .NickName}}<span>{{.NickName}}</span>{{end}}{{if .RemarkName}}<span>{{.RemarkName}}</span>{{end}}{{if .Remark}}<span class="text-truncate">{{.Remark}}</span>{{end}}</div>
                 </td>
                 <td class="d-none d-md-table-cell">{{.NickName}}</td>
                 <td class="d-none d-md-table-cell">{{.RemarkName}}{{if .Remark}}<div class="text-secondary small">{{.Remark}}</div>{{end}}</td>
-                <td class="d-none d-md-table-cell"><span class="badge bg-blue-lt">{{.Role}}</span></td>
-                <td class="d-none d-md-table-cell">{{if .Disabled}}<span class="badge bg-secondary-lt">已禁用</span>{{else}}<span class="badge bg-green-lt">启用</span>{{end}}</td>
-                <td class="text-nowrap">
-                  <div class="d-none d-md-flex gap-1">
-                    <a href="{{navURL (printf "/admin/users/%d/edit" .ID) $.PageURL}}" class="btn btn-sm">编辑</a>
-                    {{if ne .ID $.User.ID}}<form method="post" action="/admin/users/{{.ID}}/delete" data-confirm="确定删除该用户？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}">
-                        <button class="btn btn-sm btn-outline-danger" type="submit">删除</button></form>{{end}}
-                  </div>
-                  {{if ne .ID $.User.ID}}<div class="dropdown d-md-none">
-                    <button class="btn btn-sm btn-ghost-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多操作" title="更多操作"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots-vertical"></use></svg></button>
-                    <div class="dropdown-menu dropdown-menu-end">
-                        <a class="dropdown-item" href="{{navURL (printf "/admin/users/%d/edit" .ID) $.PageURL}}">编辑</a>
-                        <form method="post" action="/admin/users/{{.ID}}/delete" data-confirm="确定删除该用户？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}">
-                            <button class="dropdown-item text-danger" type="submit">删除</button></form>
-                    </div>
-                  </div>{{else}}<a href="{{navURL (printf "/admin/users/%d/edit" .ID) $.PageURL}}" class="btn btn-sm btn-outline-secondary d-md-none">编辑</a>{{end}}
-                </td>
+                <td class="d-none d-md-table-cell">{{.Role}}</td>
+                <td>{{template "rowActions" (rowActions $.CSRF
+                    (when (ne .ID $.User.ID) (act "post" "删除" (printf "/admin/users/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除用户「%s」？" .Email)))
+                )}}</td>
             </tr>
-            {{else}}
-            <tr><td colspan="7" class="text-center text-secondary py-4">暂无用户</td></tr>
-            {{end}}
+            {{else}}{{template "emptyRow" (dict "Cols" 6 "Label" "用户" "Filtered" .Q "Clear" "/admin/users")}}{{end}}
             </tbody>
         </table>
     </div>
-    <div class="card-footer d-flex">{{template "pager" .}}</div>
+    {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}
 </div>
 {{end}}

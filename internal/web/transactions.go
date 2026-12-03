@@ -58,9 +58,7 @@ func transactionFilter(r *http.Request) (store.TransactionFilter, string, string
 	startRaw, endRaw := r.URL.Query().Get("start_date"), r.URL.Query().Get("end_date")
 	// 未带日期参数时默认当月；参数存在但为空表示用户清空了日期，查看全部
 	if !r.URL.Query().Has("start_date") && !r.URL.Query().Has("end_date") {
-		now := time.Now().In(store.Shanghai)
-		first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, store.Shanghai)
-		startRaw, endRaw = first.Format("2006-01-02"), first.AddDate(0, 1, -1).Format("2006-01-02")
+		startRaw, endRaw = transactionDefaultRange()
 	}
 	start, err := transactionFilterDate(startRaw, false)
 	if err != nil {
@@ -72,6 +70,13 @@ func transactionFilter(r *http.Request) (store.TransactionFilter, string, string
 	}
 	f.StartDate, f.EndDate = start, end
 	return f, startRaw, endRaw, nil
+}
+
+// transactionDefaultRange 返回流水列表默认的日期范围：上海时区的当月。
+func transactionDefaultRange() (start, end string) {
+	now := time.Now().In(store.Shanghai)
+	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, store.Shanghai)
+	return first.Format("2006-01-02"), first.AddDate(0, 1, -1).Format("2006-01-02")
 }
 
 func transactionFilterDate(raw string, end bool) (*time.Time, error) {
@@ -112,6 +117,8 @@ func (s *Server) transactionList(w http.ResponseWriter, r *http.Request) {
 		typeValue = strconv.Itoa(*f.Type)
 	}
 	d["List"], d["Q"], d["Type"], d["Business"], d["StartDate"], d["EndDate"] = list, f.Q, typeValue, f.BusinessTable, start, end
+	defStart, defEnd := transactionDefaultRange()
+	d["DateFiltered"] = start != defStart || end != defEnd // 默认当月不算筛选条件
 	d["BusinessTables"], d["Page"], d["Pages"], d["ListURL"] = store.TransactionBusinessTables, page, (total+size-1)/size, transactionListURL(r)
 	s.render(w, "transactions", http.StatusOK, d)
 }

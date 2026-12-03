@@ -175,8 +175,8 @@ func TestPermanentAccountHidesRenew(t *testing.T) {
 func TestAccountListShowsExpiredAndDisabledSeparately(t *testing.T) {
 	h, _, c := expiryFixture(t)
 	body := do(h, "GET", "/admin/accounts", nil, c, nil).Body.String()
-	if !strings.Contains(body, `<option value="expired"`) {
-		t.Fatal("状态筛选缺少「已到期」")
+	if !strings.Contains(body, `status=expired">已过期`) {
+		t.Fatal("状态标签页缺少「已过期」")
 	}
 	row := body[strings.Index(body, `>到期禁用</a>`):]
 	row = row[:strings.Index(row, "</td>")]

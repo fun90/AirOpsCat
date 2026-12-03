@@ -1,4 +1,4 @@
-{{define "actions"}}<a href="{{.EditReturn}}" class="btn btn-outline-secondary">返回</a>{{end}}
+{{define "back"}}{{template "backLink" .EditReturn}}{{end}}
 {{define "content"}}
 <div class="card sheet"><div class="table-responsive"><table class="table table-vcenter card-table">
 <thead><tr><th>服务器</th><th class="d-none d-md-table-cell">活跃账户</th><th class="d-none d-md-table-cell">本期流量</th><th class="d-none d-md-table-cell">月成本（元）</th><th class="d-none d-md-table-cell">到期日</th><th class="d-none d-md-table-cell">建议</th></tr></thead>

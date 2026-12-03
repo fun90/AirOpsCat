@@ -1,17 +1,18 @@
-{{define "actions"}}<a href="{{navURL "/admin/domains/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>新增域名</a>{{end}}
+{{define "actions"}}<a href="{{navURL "/admin/domains/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增域名</a>{{end}}
 {{define "content"}}
-<div class="card sheet"><div class="card-header"><form method="get" class="d-flex gap-2 w-100" style="max-width:420px"><input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="域名 / 供应商 / 备注" aria-label="搜索"><button class="btn btn-outline-secondary" type="submit">搜索</button></form></div>
+<div class="card sheet"><div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "域名 / 供应商 / 备注" "Clear" "/admin/domains")}}</div>
 <div class="table-responsive"><table class="table table-vcenter card-table">
-<thead><tr><th>域名</th><th class="d-none d-md-table-cell">服务商</th><th class="d-none d-md-table-cell">到期日</th><th class="d-none d-md-table-cell">记录</th><th class="d-none d-md-table-cell">同步</th><th class="w-1"></th></tr></thead>
+<thead><tr><th>域名</th><th class="d-none d-md-table-cell">服务商</th><th class="d-none d-md-table-cell">到期日</th><th class="d-none d-md-table-cell">记录</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
 <tbody>{{range .List}}<tr>
-<td class="text-break"><a href="{{navURL (printf "/admin/domains/%d/records" .ID) $.PageURL}}" class="fw-medium">{{.Domain}}</a>{{if .Supplier}}<div class="text-secondary small">{{.Supplier}}</div>{{end}}
-<div class="d-md-none mt-1 text-secondary small">{{if .ProviderName}}{{.ProviderName}}，{{else}}未绑定，{{end}}{{.Records}} 条记录{{if .Pending}}，<span class="text-yellow">{{.Pending}} 项待推送</span>{{end}}</div></td>
+<td class="text-break"><div class="d-flex flex-wrap align-items-center gap-2"><a href="{{navURL (printf "/admin/domains/%d/records" .ID) $.PageURL}}" class="fw-medium">{{.Domain}}</a>{{if eq .SyncStatus "SYNC_FAILED"}}<span class="badge bg-red-lt">同步失败</span>{{end}}</div>{{if .Supplier}}<div class="text-secondary small">{{.Supplier}}</div>{{end}}
+<div class="d-md-none d-flex flex-wrap column-gap-2 row-gap-1 mt-1 text-secondary small"><span>{{if .ProviderName}}{{.ProviderName}}{{else}}未绑定{{end}}</span><span>{{.Records}} 条记录</span>{{if .Pending}}<span class="text-yellow">{{.Pending}} 项待推送</span>{{end}}{{if .ExpireDate}}<span>{{.ExpireDate}}</span>{{end}}</div></td>
 <td class="d-none d-md-table-cell">{{if .ProviderName}}{{.ProviderName}}{{else}}<span class="text-secondary">未绑定</span>{{end}}</td>
 <td class="d-none d-md-table-cell">{{.ExpireDate}}</td>
 <td class="d-none d-md-table-cell">{{.Records}}{{if .Pending}} <span class="badge bg-yellow-lt">{{.Pending}} 待推送</span>{{end}}</td>
-<td class="d-none d-md-table-cell">{{if eq .SyncStatus "SYNCED"}}<span class="badge bg-green-lt">已同步</span>{{else if eq .SyncStatus "SYNC_FAILED"}}<span class="badge bg-red-lt">失败</span>{{else}}<span class="text-secondary">无</span>{{end}}</td>
-<td class="text-nowrap"><div class="d-none d-md-flex gap-1"><a class="btn btn-sm" href="{{navURL (printf "/admin/domains/%d/records" .ID) $.PageURL}}">记录</a><a class="btn btn-sm btn-outline-secondary" href="{{navURL (printf "/admin/domains/%d/edit" .ID) $.PageURL}}">编辑</a><form method="post" action="/admin/domains/{{.ID}}/delete" data-confirm="确定删除该域名？仅删除本地登记，服务商侧记录不受影响。" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="btn btn-sm btn-outline-danger">删除</button></form></div>
-<div class="dropdown d-md-none"><button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="更多操作" title="更多操作"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#dots-vertical"></use></svg></button><div class="dropdown-menu dropdown-menu-end"><a class="dropdown-item" href="{{navURL (printf "/admin/domains/%d/records" .ID) $.PageURL}}">记录</a><a class="dropdown-item" href="{{navURL (printf "/admin/domains/%d/edit" .ID) $.PageURL}}">编辑</a><form method="post" action="/admin/domains/{{.ID}}/delete" data-confirm="确定删除该域名？仅删除本地登记，服务商侧记录不受影响。" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="dropdown-item text-danger">删除</button></form></div></div></td>
-</tr>{{else}}<tr><td colspan="6" class="text-center text-secondary py-4">暂无域名</td></tr>{{end}}</tbody></table></div>
-<div class="card-footer d-flex">{{template "pager" .}}</div></div>
+<td>{{template "rowActions" (rowActions $.CSRF
+  (act "link" "编辑" (navURL (printf "/admin/domains/%d/edit" .ID) $.PageURL) "Icon" "pencil")
+  (act "post" "删除" (printf "/admin/domains/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除域名「%s」？仅删除本地登记，服务商侧记录不受影响。" .Domain))
+)}}</td>
+</tr>{{else}}{{template "emptyRow" (dict "Cols" 5 "Label" "域名" "Filtered" .Q "Clear" "/admin/domains")}}{{end}}</tbody></table></div>
+{{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}</div>
 {{end}}

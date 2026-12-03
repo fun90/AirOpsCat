@@ -183,10 +183,10 @@ func TestNodeFlows(t *testing.T) {
 		t.Fatalf("端口冲突应回显: %d", w.Code)
 	}
 	list := do(h, "GET", "/admin/nodes?status=0", nil, c, nil).Body.String()
-	if !strings.Contains(list, "n1-1") || !strings.Contains(list, `（含待部署）`) || !strings.Contains(list, `<form method="post" action="/admin/nodes/1/deploy">`) {
+	if !strings.Contains(list, "n1-1") || !strings.Contains(list, `（含待部署）`) || !strings.Contains(list, `<form method="post" action="/admin/nodes/1/deploy" data-confirm=`) {
 		t.Fatal("列表应显示待部署的 n1-1")
 	}
-	if !strings.Contains(list, `title="待部署"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#clock"></use></svg>hk-1`) {
+	if !strings.Contains(list, `title="待部署"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#clock"></use></svg>hk-1`) {
 		t.Fatal("部署列点开应列出部署位服务器")
 	}
 	if strings.Contains(do(h, "GET", "/admin/nodes?status=1", nil, c, nil).Body.String(), "n1-1") {
@@ -639,12 +639,12 @@ func TestTransactionEditBackLinkNotDoubleEncoded(t *testing.T) {
 		t.Fatalf("edit: %d", edit.Code)
 	}
 	editBody := edit.Body.String()
-	if strings.Contains(editBody, "%25") || !strings.Contains(editBody, `href="/admin/transactions?end_date=&amp;start_date=&amp;type=1" class="btn btn-link">取消</a>`) {
+	if strings.Contains(editBody, "%25") || !strings.Contains(editBody, `href="/admin/transactions?end_date=&amp;start_date=&amp;type=1" class="btn btn-link form-actions-cancel">取消</a>`) {
 		t.Fatalf("收支编辑页取消链接异常：%s", editBody)
 	}
 	// 非法外部 back 参数应回退到列表页
 	bad := do(h, "GET", "/admin/transactions/42/edit?back=https://evil.example/", nil, c, nil)
-	if bad.Code != 200 || !strings.Contains(bad.Body.String(), `href="/admin/transactions" class="btn btn-link">取消</a>`) {
+	if bad.Code != 200 || !strings.Contains(bad.Body.String(), `href="/admin/transactions" class="btn btn-link form-actions-cancel">取消</a>`) {
 		t.Fatalf("非法 back 未回退到 /admin/transactions")
 	}
 }

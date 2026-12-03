@@ -20,7 +20,7 @@ func routeRuleTestHandler(t *testing.T) (http.Handler, *auth.Service) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := template.New("").Funcs(funcs).ParseFS(assets.FS, "templates/layout.html", "templates/pager.html")
+	base, err := template.New("").Funcs(funcs).ParseFS(assets.FS, baseTemplates...)
 	if err != nil {
 		t.Fatal(err)
 	}

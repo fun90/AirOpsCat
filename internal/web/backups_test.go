@@ -20,7 +20,7 @@ func TestBackupHTTPFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Backup = &dbbackup.Manager{DB: a.DB, Dir: t.TempDir()}
-	base, _ := template.New("").Funcs(funcs).ParseFS(assets.FS, "templates/layout.html", "templates/pager.html")
+	base, _ := template.New("").Funcs(funcs).ParseFS(assets.FS, baseTemplates...)
 	page, err := template.Must(base.Clone()).ParseFS(assets.FS, "templates/backups.html")
 	if err != nil {
 		t.Fatal(err)
