@@ -27,7 +27,7 @@ func transactionTestHandler(t *testing.T) (http.Handler, *auth.Service) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"transactions", "transaction_form"} {
+	for _, name := range []string{"transactions"} {
 		page, err := template.Must(baseSet.Clone()).ParseFS(assets.FS, "templates/"+name+".html")
 		if err != nil {
 			t.Fatal(err)
@@ -48,7 +48,7 @@ func TestTransactionHTTPFlow(t *testing.T) {
 	h, a := transactionTestHandler(t)
 	cookie := login(t, h, "admin@example.com")
 	csrf := a.CSRFToken(cookie.Value)
-	if w := do(h, "GET", "/admin/transactions/new", nil, cookie, nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "data-search") {
+	if w := do(h, "GET", "/admin/transactions?new=1", nil, cookie, nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "data-search") || !strings.Contains(w.Body.String(), "data-form-open") {
 		t.Fatalf("表单 %d", w.Code)
 	}
 	post := func(path string, form url.Values) *httptest.ResponseRecorder {
@@ -60,9 +60,15 @@ func TestTransactionHTTPFlow(t *testing.T) {
 		t.Fatalf("创建 %d %s", w.Code, w.Body.String())
 	}
 	for _, id := range []string{"+1", "01"} {
-		if w := do(h, "GET", "/admin/transactions/"+id+"/edit", nil, cookie, nil); w.Code != http.StatusOK {
-			t.Errorf("合法数字 ID %q 不应被拒绝: status=%d", id, w.Code)
+		if w := do(h, "GET", "/admin/transactions/"+id+"/edit", nil, cookie, nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/admin/transactions?edit=1" {
+			t.Errorf("合法数字 ID %q 应跳转到编辑弹窗: status=%d %q", id, w.Code, w.Header().Get("Location"))
 		}
+	}
+	if w := do(h, "GET", "/admin/transactions?edit=1&start_date=&end_date=", nil, cookie, nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "编辑流水") || !strings.Contains(w.Body.String(), `value="123.45"`) {
+		t.Fatalf("编辑弹窗 %d", w.Code)
+	}
+	if w := do(h, "GET", "/admin/transactions?edit=999", nil, cookie, nil); w.Code != http.StatusNotFound {
+		t.Fatalf("不存在的流水应 404: %d", w.Code)
 	}
 	var cents int64
 	a.DB.QueryRow(`SELECT amount FROM transactions WHERE id=1`).Scan(&cents)

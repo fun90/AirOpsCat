@@ -1029,6 +1029,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .modal-backdrop { position: fixed; inset: 0; z-index: 1050; background-color: var(--coss-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); touch-action: none; }
 .modal-dialog { position: relative; width: 100%; max-width: 520px; margin: 1.75rem auto; pointer-events: none; }
 .modal-sm { max-width: 380px; }
+.modal-wide { max-width: 720px; }
 .modal-dialog-centered { display: flex; align-items: center; min-height: calc(100% - 3.5rem); }
 .modal-dialog-scrollable .modal-content { max-height: calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 .modal-dialog-scrollable .modal-body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

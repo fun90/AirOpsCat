@@ -26,21 +26,15 @@ type transactionForm struct {
 
 func (s *Server) transactionRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /admin/transactions", s.transactionList)
-	m.HandleFunc("GET /admin/transactions/new", s.transactionNew)
-	m.HandleFunc("GET /admin/transactions/{id}/edit", s.transactionEdit)
+	m.HandleFunc("GET /admin/transactions/new", func(w http.ResponseWriter, r *http.Request) { redirectLegacyForm(w, r, "/admin/transactions", 0) })
+	m.HandleFunc("GET /admin/transactions/{id}/edit", func(w http.ResponseWriter, r *http.Request) {
+		if id, ok := pathID(w, r, "id"); ok {
+			redirectLegacyForm(w, r, "/admin/transactions", id)
+		}
+	})
 	m.HandleFunc("POST /admin/transactions", s.transactionSave)
 	m.HandleFunc("POST /admin/transactions/{id}", s.transactionSave)
 	m.HandleFunc("POST /admin/transactions/{id}/delete", s.transactionDelete)
-}
-
-func transactionListURL(r *http.Request) string {
-	q := r.URL.Query()
-	q.Del("msg")
-	q.Del("err")
-	if len(q) == 0 {
-		return "/admin/transactions"
-	}
-	return "/admin/transactions?" + q.Encode()
 }
 
 func transactionFilter(r *http.Request) (store.TransactionFilter, string, string, error) {
@@ -94,6 +88,23 @@ func transactionFilterDate(raw string, end bool) (*time.Time, error) {
 }
 
 func (s *Server) transactionList(w http.ResponseWriter, r *http.Request) {
+	id, ok := modalEditID(w, r)
+	if !ok {
+		return
+	}
+	f := &transactionForm{TransactionDate: time.Now().In(store.Shanghai).Format("2006-01-02"), Type: "0"}
+	if id != 0 {
+		t, err := store.TransactionByID(r.Context(), s.DB, id)
+		if !s.recordFound(w, r, t != nil, err) {
+			return
+		}
+		f = transactionToForm(t)
+	}
+	s.transactionPage(w, r, r, http.StatusOK, f, "", id != 0 || modalNew(r))
+}
+
+// transactionPage 渲染流水列表；open 时自动打开新增/编辑弹窗。
+func (s *Server) transactionPage(w http.ResponseWriter, r, post *http.Request, status int, form *transactionForm, message string, open bool) {
 	f, start, end, err := transactionFilter(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -110,6 +121,11 @@ func (s *Server) transactionList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	options, err := store.TransactionBusinessOptions(r.Context(), s.DB)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	d := s.pageData(r, "收支记账", "transactions")
 	d["Totals"] = store.StatsMultiplier(r.Context(), s.DB).Totals(totals)
 	typeValue := ""
@@ -119,8 +135,10 @@ func (s *Server) transactionList(w http.ResponseWriter, r *http.Request) {
 	d["List"], d["Q"], d["Type"], d["Business"], d["StartDate"], d["EndDate"] = list, f.Q, typeValue, f.BusinessTable, start, end
 	defStart, defEnd := transactionDefaultRange()
 	d["DateFiltered"] = start != defStart || end != defEnd // 默认当月不算筛选条件
-	d["BusinessTables"], d["Page"], d["Pages"], d["ListURL"] = store.TransactionBusinessTables, page, (total+size-1)/size, transactionListURL(r)
-	s.render(w, "transactions", http.StatusOK, d)
+	d["BusinessTables"], d["Page"], d["Pages"] = store.TransactionBusinessTables, page, (total+size-1)/size
+	d["Form"], d["FormErr"], d["BusinessOptions"], d["PaymentMethods"] = form, message, options, store.PaymentMethods
+	formModalData(d, r, post, "/admin/transactions", open, form.ID)
+	s.render(w, "transactions", status, d)
 }
 
 func transactionToForm(t *store.Transaction) *transactionForm {
@@ -129,38 +147,6 @@ func transactionToForm(t *store.Transaction) *transactionForm {
 		f.BusinessRef = t.BusinessTable + ":" + strconv.FormatInt(*t.BusinessID, 10)
 	}
 	return f
-}
-
-func (s *Server) transactionFormPage(w http.ResponseWriter, r *http.Request, status int, f *transactionForm, message string) {
-	options, err := store.TransactionBusinessOptions(r.Context(), s.DB)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	title := "新增流水"
-	if f.ID != 0 {
-		title = "编辑流水"
-	}
-	d := s.pageData(r, title, "transactions")
-	d["Form"], d["FormErr"], d["BusinessOptions"], d["PaymentMethods"] = f, message, options, store.PaymentMethods
-	editPageNavigation(d, r, "/admin/transactions")
-	s.render(w, "transaction_form", status, d)
-}
-
-func (s *Server) transactionNew(w http.ResponseWriter, r *http.Request) {
-	s.transactionFormPage(w, r, http.StatusOK, &transactionForm{TransactionDate: time.Now().In(store.Shanghai).Format("2006-01-02"), Type: "0"}, "")
-}
-
-func (s *Server) transactionEdit(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-	t, err := store.TransactionByID(r.Context(), s.DB, id)
-	if !s.recordFound(w, r, t != nil, err) {
-		return
-	}
-	s.transactionFormPage(w, r, http.StatusOK, transactionToForm(t), "")
 }
 
 func transactionFromForm(r *http.Request, id int64) (*transactionForm, *store.Transaction, error) {
@@ -203,13 +189,13 @@ func (s *Server) transactionSave(w http.ResponseWriter, r *http.Request) {
 				http.NotFound(w, r)
 				return
 			}
-			s.transactionFormPage(w, r, http.StatusUnprocessableEntity, f, err.Error())
+			s.transactionPage(w, modalListRequest(r, "/admin/transactions"), r, http.StatusUnprocessableEntity, f, err.Error(), true)
 			return
 		}
 		s.fail(w, r, err)
 		return
 	}
-	redirectEdit(w, r, "/admin/transactions", "msg", "流水已保存")
+	redirectModalSaved(w, r, "/admin/transactions", "流水已保存")
 }
 
 func (s *Server) transactionDelete(w http.ResponseWriter, r *http.Request) {

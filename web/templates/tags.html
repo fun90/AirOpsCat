@@ -1,4 +1,4 @@
-{{define "actions"}}{{if .Tag.ID}}<a href="?new=1" class="btn btn-primary">{{else}}<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#tagModal">{{end}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增标签{{if .Tag.ID}}</a>{{else}}</button>{{end}}{{end}}
+{{define "actions"}}{{template "formModalNew" (dict "ID" "tagModal" "Label" "新增标签" "Page" . "Editing" .Form.ID)}}{{end}}
 {{define "content"}}
 <div class="card sheet">
     <div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "名称 / 说明" "Clear" "/admin/tags")}}</div>
@@ -8,10 +8,10 @@
             <tbody>
             {{range .List}}{{$color := "#6c757d"}}{{if .Color}}{{$color = .Color}}{{end}}
             <tr>
-                <td><a href="?edit={{.ID}}{{if $.Q}}&q={{$.Q}}{{end}}{{if gt $.Page 1}}&page={{$.Page}}{{end}}" class="badge text-reset text-decoration-none" style="background-color: color-mix(in srgb, {{$color}} 22%, transparent)" title="编辑标签"><span class="status-dot flex-shrink-0" style="background-color: {{$color}}"></span>{{.Name}}</a>{{if .Description}}<div class="d-md-none text-secondary small mt-1">{{.Description}}</div>{{end}}</td>
+                <td><a href="{{withQuery $.ListURL "edit" .ID}}" class="badge text-reset text-decoration-none" style="background-color: color-mix(in srgb, {{$color}} 22%, transparent)" title="编辑标签"><span class="status-dot flex-shrink-0" style="background-color: {{$color}}"></span>{{.Name}}</a>{{if .Description}}<div class="d-md-none text-secondary small mt-1">{{.Description}}</div>{{end}}</td>
                 <td class="d-none d-md-table-cell">{{.Description}}</td><td>{{.Accounts}}</td><td>{{.Nodes}}</td>
                 <td>{{template "rowActions" (rowActions $.CSRF
-                    (act "post" "删除" (printf "/admin/tags/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Fields" (dict "back" $.EditReturn) "Confirm" (printf "确定删除标签「%s」？" .Name))
+                    (act "post" "删除" (printf "/admin/tags/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Fields" (dict "back" $.ListURL) "Confirm" (printf "确定删除标签「%s」？" .Name))
                 )}}</td>
             </tr>
             {{else}}{{template "emptyRow" (dict "Cols" 5 "Label" "标签" "Filtered" .Q "Clear" "/admin/tags")}}{{end}}
@@ -20,14 +20,9 @@
     </div>
     {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}
 </div>
-<div class="modal fade" id="tagModal" tabindex="-1" aria-labelledby="tagModalTitle" aria-hidden="true" data-form-modal{{if or .Tag.ID .New}} data-form-open{{end}}><div class="modal-dialog modal-dialog-centered"><form method="post" action="/admin/tags{{if .Tag.ID}}/{{.Tag.ID}}{{end}}" class="modal-content">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">{{template "editReturnField" .}}
-    <div class="modal-header"><h2 class="modal-title" id="tagModalTitle">{{if .Tag.ID}}编辑标签{{else}}新增标签{{end}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
-    <div class="modal-body">
-        <div class="mb-3"><label class="form-label required" for="name">名称</label><input class="form-control" id="name" name="name" value="{{.Tag.Name}}" required maxlength="64" autocomplete="off"></div>
-        <div class="mb-3"><label class="form-label" for="description">说明</label><input class="form-control" id="description" name="description" value="{{.Tag.Description}}" autocomplete="off"></div>
-        <div><label class="form-label" for="color">颜色</label><input type="color" class="form-control form-control-color" id="color" name="color" value="{{.Tag.Color}}"></div>
-    </div>
-    <div class="modal-footer"><button type="button" class="btn btn-link" data-bs-dismiss="modal">取消</button><button class="btn btn-primary" type="submit">{{if .Tag.ID}}保存{{else}}创建{{end}}</button></div>
-</form></div></div>
+{{with .Form}}{{template "formModalOpen" (dict "ID" "tagModal" "Title" (or (and .ID "编辑标签") "新增标签") "Action" (or (and .ID (printf "/admin/tags/%d" .ID)) "/admin/tags") "Page" $)}}
+    <div class="mb-3"><label class="form-label required" for="name">名称</label><input class="form-control" id="name" name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></div>
+    <div class="mb-3"><label class="form-label" for="description">说明</label><input class="form-control" id="description" name="description" value="{{.Description}}" autocomplete="off"></div>
+    <div><label class="form-label" for="color">颜色</label><input type="color" class="form-control form-control-color" id="color" name="color" value="{{.Color}}"></div>
+{{template "formModalClose" (dict "New" (not .ID))}}{{end}}
 {{end}}

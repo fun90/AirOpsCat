@@ -1,4 +1,4 @@
-{{define "actions"}}<a href="{{navURL "/admin/domains/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增域名</a>{{end}}
+{{define "actions"}}{{template "formModalNew" (dict "ID" "domainModal" "Label" "新增域名" "Page" . "Editing" .Form.ID)}}{{end}}
 {{define "content"}}
 <div class="card sheet"><div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "域名 / 供应商 / 备注" "Clear" "/admin/domains")}}</div>
 <div class="table-responsive"><table class="table table-vcenter card-table">
@@ -10,9 +10,20 @@
 <td class="d-none d-md-table-cell">{{.ExpireDate}}</td>
 <td class="d-none d-md-table-cell">{{.Records}}{{if .Pending}} <span class="badge bg-yellow-lt">{{.Pending}} 待推送</span>{{end}}</td>
 <td>{{template "rowActions" (rowActions $.CSRF
-  (act "link" "编辑" (navURL (printf "/admin/domains/%d/edit" .ID) $.PageURL) "Icon" "pencil")
-  (act "post" "删除" (printf "/admin/domains/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除域名「%s」？仅删除本地登记，服务商侧记录不受影响。" .Domain))
+  (act "link" "编辑" (withQuery $.ListURL "edit" .ID) "Icon" "pencil")
+  (act "post" "删除" (printf "/admin/domains/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除域名「%s」？仅删除本地登记，服务商侧记录不受影响。" .Domain) "Fields" (dict "back" $.ListURL))
 )}}</td>
 </tr>{{else}}{{template "emptyRow" (dict "Cols" 5 "Label" "域名" "Filtered" .Q "Clear" "/admin/domains")}}{{end}}</tbody></table></div>
 {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}</div>
+{{with .Form}}{{template "formModalOpen" (dict "ID" "domainModal" "Title" (or (and .ID "编辑域名") "新增域名") "Action" (or (and .ID (printf "/admin/domains/%d" .ID)) "/admin/domains") "Page" $ "Wide" true)}}
+<div class="row g-3">
+<div class="col-12 col-md-6"><label for="domain" class="form-label required">根域名</label><input id="domain" name="domain" class="form-control" spellcheck="false" autocapitalize="off" autocomplete="off" value="{{.Domain}}" placeholder="example.com" required></div>
+<div class="col-12 col-md-6"><label for="supplier" class="form-label">注册商 / 供应商</label><input id="supplier" name="supplier" maxlength="255" class="form-control" value="{{.Supplier}}"></div>
+<div class="col-12 col-md-6"><label for="provider_id" class="form-label">DNS 服务商</label><select id="provider_id" name="provider_id" class="form-select"><option value="">不绑定</option>{{range $.Providers}}<option value="{{.ID}}"{{if and $.Form.ProviderID (eq (deref $.Form.ProviderID) .ID)}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+<div class="col-12 col-md-6"><label for="zone_id" class="form-label">Cloudflare Zone ID</label><input id="zone_id" name="zone_id" class="form-control" spellcheck="false" autocapitalize="off" autocomplete="off" value="{{.ZoneID}}"><div class="form-hint">绑定服务商时必填</div></div>
+<div class="col-6"><label for="expire_date" class="form-label">到期日</label><input id="expire_date" name="expire_date" type="date" class="form-control" value="{{.ExpireDate}}"></div>
+<div class="col-6"><label for="price" class="form-label">价格（元）</label><input id="price" name="price" inputmode="decimal" class="form-control" value="{{.PriceText}}"></div>
+<div class="col-12"><label for="remark" class="form-label">备注</label><input id="remark" name="remark" maxlength="255" class="form-control" value="{{.Remark}}"></div>
+</div>
+{{template "formModalClose" (dict "New" (not .ID))}}{{end}}
 {{end}}

@@ -355,7 +355,7 @@ func recoverer(next http.Handler) http.Handler {
 // baseTemplates 是每个页面共用的布局与公共片段。
 var baseTemplates = []string{"templates/layout.html", "templates/pager.html", "templates/components.html"}
 
-var pageNames = []string{"login", "intro", "dashboard", "servers", "server_idle", "server_form", "tags", "nodes", "node_form", "reality_sni", "accounts", "account_form", "account_bindings", "users", "user_form", "tasks", "route_rules", "route_rule_form", "transactions", "transaction_form", "renewals", "settings", "logs", "backups", "dns_providers", "dns_provider_form", "domains", "domain_form", "dns_records", "dns_record_form", "alerts", "monitor", "monitor_detail", "maintenance", "deploy_jobs"}
+var pageNames = []string{"login", "intro", "dashboard", "servers", "server_idle", "server_form", "tags", "nodes", "node_form", "reality_sni", "accounts", "account_form", "account_bindings", "users", "tasks", "route_rules", "route_rule_form", "transactions", "renewals", "settings", "logs", "backups", "dns_providers", "domains", "dns_records", "alerts", "monitor", "monitor_detail", "maintenance", "deploy_jobs"}
 
 // pageURL 用结构化参数生成完整地址，避免 html/template 把筛选分隔符编码进 q。
 func pageURL(query string, page int) string {
@@ -369,6 +369,7 @@ func pageURL(query string, page int) string {
 var funcs = template.FuncMap{
 	"pageURL":   pageURL,
 	"navURL":    navURL,
+	"withQuery": withQuery,
 	"hasPrefix": strings.HasPrefix,
 	"gb":        func(b int64) string { return fmt.Sprintf("%.2f GB", float64(b)/(1<<30)) },
 	"dbtime": func(v any) string {

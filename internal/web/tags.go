@@ -21,6 +21,28 @@ func (s *Server) tagRoutes(m *http.ServeMux) {
 }
 
 func (s *Server) tagList(w http.ResponseWriter, r *http.Request) {
+	id, ok := modalEditID(w, r)
+	if !ok {
+		return
+	}
+	tag := &store.Tag{Color: defaultTagColor}
+	if id != 0 {
+		t, err := store.TagByID(r.Context(), s.DB, id)
+		if !s.recordFound(w, r, t != nil, err) {
+			return
+		}
+		if t.Color == "" {
+			t.Color = defaultTagColor
+		}
+		tag = t
+	}
+	s.tagPage(w, r, r, http.StatusOK, tag, "", id != 0 || modalNew(r))
+}
+
+const defaultTagColor = "#206bc4"
+
+// tagPage 渲染标签列表；open 时自动打开新增/编辑弹窗。
+func (s *Server) tagPage(w http.ResponseWriter, r, post *http.Request, status int, tag *store.Tag, msg string, open bool) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	page, size := pageParams(r)
 	list, total, err := store.TagList(r.Context(), s.DB, q, page, size)
@@ -28,23 +50,11 @@ func (s *Server) tagList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	tag := &store.Tag{Color: "#206bc4"}
-	if id, _ := strconv.ParseInt(r.URL.Query().Get("edit"), 10, 64); id > 0 {
-		t, err := store.TagByID(r.Context(), s.DB, id)
-		if !s.recordFound(w, r, t != nil, err) {
-			return
-		}
-		if t.Color == "" {
-			t.Color = tag.Color
-		}
-		tag = t
-	}
 	d := s.pageData(r, "标签", "tags")
-	d["List"], d["Q"], d["Tag"] = list, q, tag
-	d["New"] = r.URL.Query().Get("new") == "1" // 编辑弹窗之外再打开新增弹窗
+	d["List"], d["Q"], d["Form"], d["FormErr"] = list, q, tag, msg
 	d["Page"], d["Pages"] = page, (total+size-1)/size
-	d["EditReturn"] = tagListLocation(r).String()
-	s.render(w, "tags", http.StatusOK, d)
+	formModalData(d, r, post, "/admin/tags", open, tag.ID)
+	s.render(w, "tags", status, d)
 }
 
 func (s *Server) tagSave(w http.ResponseWriter, r *http.Request) {
@@ -68,17 +78,14 @@ func (s *Server) tagSave(w http.ResponseWriter, r *http.Request) {
 			msg = err.Error()
 		}
 	}
-	target := tagListLocation(r)
 	if msg != "" {
-		if id != 0 {
-			q := target.Query()
-			q.Set("edit", strconv.FormatInt(id, 10))
-			target.RawQuery = q.Encode()
+		if t.Color == "" {
+			t.Color = defaultTagColor
 		}
-		redirectNotice(w, r, target.String(), "err", msg)
+		s.tagPage(w, modalListRequest(r, "/admin/tags"), r, http.StatusUnprocessableEntity, t, msg, true)
 		return
 	}
-	redirectNotice(w, r, target.String(), "msg", "标签已保存")
+	redirectModalSaved(w, r, "/admin/tags", "标签已保存")
 }
 
 func (s *Server) tagDelete(w http.ResponseWriter, r *http.Request) {
@@ -95,16 +102,14 @@ func (s *Server) tagDelete(w http.ResponseWriter, r *http.Request) {
 	redirectNotice(w, r, target, "msg", "标签已删除")
 }
 
+// tagListLocation 是删除后返回的标签列表地址，保留提交时的筛选与分页。
 func tagListLocation(r *http.Request) *url.URL {
 	const list = "/admin/tags"
-	raw := r.URL.RequestURI()
-	if r.Method == http.MethodPost {
-		raw = r.PostFormValue("back")
-	}
-	if target := adminPageURL(raw); target != nil && target.Path == list {
+	if target := adminPageURL(r.PostFormValue("back")); target != nil && target.Path == list {
 		q := target.Query()
-		q.Del("edit")
-		q.Del("new")
+		for _, k := range formModalParams {
+			q.Del(k)
+		}
 		target.RawQuery = q.Encode()
 		return target
 	}

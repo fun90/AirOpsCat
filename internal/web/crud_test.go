@@ -103,7 +103,7 @@ func TestServerAndTagFlows(t *testing.T) {
 
 	// 标签：重名拒绝、在用不可删
 	post("/admin/tags", url.Values{"name": {"VIP"}, "color": {"#112233"}})
-	if r := post("/admin/tags", url.Values{"name": {"vip"}}); !strings.Contains(r.Header.Get("Location"), "err=") {
+	if r := do(h, "POST", "/admin/tags", url.Values{"csrf": {csrf}, "name": {"vip"}}, c, nil); r.Code != http.StatusUnprocessableEntity || !strings.Contains(r.Body.String(), "data-form-open") || !strings.Contains(r.Body.String(), `value="vip"`) {
 		t.Fatal("标签名不区分大小写，重名应被拒绝")
 	}
 	if b := body("/admin/tags?edit=1"); !strings.Contains(b, `action="/admin/tags/1"`) || !strings.Contains(b, `name="name" value="VIP"`) {
@@ -459,8 +459,8 @@ func TestAdminUnlockUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := "/admin/users/" + strconv.FormatInt(id, 10)
-	if got := do(h, "GET", path+"/edit", nil, c, nil); got.Code != 200 || !strings.Contains(got.Body.String(), "解除登录锁定") {
-		t.Fatal("解锁按钮缺失", got.Code)
+	if got := do(h, "GET", "/admin/users", nil, c, nil); got.Code != 200 || !strings.Contains(got.Body.String(), `action="`+path+`/unlock"`) || !strings.Contains(got.Body.String(), "已锁定") {
+		t.Fatal("锁定用户应在列表显示解除锁定操作", got.Code)
 	}
 	if got := do(h, "POST", path+"/unlock", nil, nil, nil); got.Code != http.StatusUnauthorized {
 		t.Fatal("未登录请求应拒绝", got.Code)
@@ -634,19 +634,22 @@ func TestTransactionEditBackLinkNotDoubleEncoded(t *testing.T) {
 	if strings.Contains(body, "%25") {
 		t.Fatalf("收支列表编辑链接存在双重 URL 编码")
 	}
+	if !strings.Contains(body, `href="/admin/transactions?edit=42&amp;end_date=&amp;start_date=&amp;type=1"`) {
+		t.Fatalf("收支列表编辑链接应保留筛选条件")
+	}
+	// 旧编辑页地址带同一列表的 back 时，跳转到保留筛选的编辑弹窗
 	expectedBack := "/admin/transactions?end_date=&start_date=&type=1"
-	editURL := "/admin/transactions/42/edit?back=" + url.QueryEscape(expectedBack)
-	edit := do(h, "GET", editURL, nil, c, nil)
-	if edit.Code != 200 {
-		t.Fatalf("edit: %d", edit.Code)
+	edit := do(h, "GET", "/admin/transactions/42/edit?back="+url.QueryEscape(expectedBack), nil, c, nil)
+	if edit.Code != http.StatusSeeOther || edit.Header().Get("Location") != "/admin/transactions?edit=42&end_date=&start_date=&type=1" {
+		t.Fatalf("旧编辑页跳转 %d %q", edit.Code, edit.Header().Get("Location"))
 	}
-	editBody := edit.Body.String()
-	if strings.Contains(editBody, "%25") || !strings.Contains(editBody, `href="/admin/transactions?end_date=&amp;start_date=&amp;type=1" class="btn btn-link form-actions-cancel">取消</a>`) {
-		t.Fatalf("收支编辑页取消链接异常：%s", editBody)
+	editBody := do(h, "GET", edit.Header().Get("Location"), nil, c, nil).Body.String()
+	if strings.Contains(editBody, "%25") || !strings.Contains(editBody, `name="list" value="/admin/transactions?end_date=&amp;start_date=&amp;type=1"`) {
+		t.Fatalf("收支编辑弹窗列表地址异常：%s", editBody)
 	}
-	// 非法外部 back 参数应回退到列表页
+	// 非法外部 back 参数应被忽略
 	bad := do(h, "GET", "/admin/transactions/42/edit?back=https://evil.example/", nil, c, nil)
-	if bad.Code != 200 || !strings.Contains(bad.Body.String(), `href="/admin/transactions" class="btn btn-link form-actions-cancel">取消</a>`) {
-		t.Fatalf("非法 back 未回退到 /admin/transactions")
+	if bad.Code != http.StatusSeeOther || bad.Header().Get("Location") != "/admin/transactions?edit=42" {
+		t.Fatalf("非法 back 未被忽略：%q", bad.Header().Get("Location"))
 	}
 }

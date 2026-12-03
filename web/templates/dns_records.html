@@ -1,6 +1,6 @@
 {{define "back"}}{{template "backLink" .EditReturn}}{{end}}
 {{define "actions"}}<form method="post" action="/admin/domains/{{.Domain.ID}}/pull" class="d-inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-outline-secondary" aria-label="从服务商拉取" title="从服务商拉取"{{if not .Domain.ProviderID}} disabled{{end}}><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#cloud-download"></use></svg><span class="d-none d-md-inline ms-1">从服务商拉取</span></button></form>
-<a href="{{navURL (printf "/admin/domains/%d/records/new" .Domain.ID) .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增 A 记录</a>{{end}}
+{{template "formModalNew" (dict "ID" "recordModal" "Label" "新增 A 记录" "Page" . "Editing" .Form.ID)}}{{end}}
 {{define "content"}}
 {{if .Domain.Pending}}<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2"><div class="flex-fill">有 <b>{{.Domain.Pending}}</b> 项变更尚未推送到服务商。</div>
 <form method="post" action="/admin/domains/{{.Domain.ID}}/push" data-confirm="将把 {{.Domain.Pending}} 项变更推送到 Cloudflare，真实解析立即生效，确定？"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="confirm" value="push"><button class="btn btn-sm btn-warning">推送变更</button></form></div>{{end}}
@@ -10,7 +10,7 @@
 <div class="table-responsive"><table class="table table-vcenter card-table">
 <thead><tr><th>名称 / 内容</th><th class="d-none d-md-table-cell">TTL</th><th class="d-none d-md-table-cell">服务器</th><th class="d-none d-md-table-cell">部署位</th><th class="d-none d-md-table-cell">账户订阅</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
 <tbody>{{range .List}}{{$isA := eq .Type "A"}}<tr>
-<td class="text-break"><div class="d-flex flex-wrap align-items-center gap-2">{{if $isA}}<a href="{{navURL (printf "/admin/domains/%d/records/%d/edit" .DomainID .ID) $.PageURL}}" class="fw-medium">{{.FullName}}</a>{{else}}<span class="fw-medium">{{.FullName}}</span>{{end}}{{template "dnsStatus" .}}</div>
+<td class="text-break"><div class="d-flex flex-wrap align-items-center gap-2">{{if $isA}}<a href="{{withQuery $.ListURL "edit" .ID}}" class="fw-medium">{{.FullName}}</a>{{else}}<span class="fw-medium">{{.FullName}}</span>{{end}}{{template "dnsStatus" .}}</div>
 <div class="text-secondary small">{{.Type}} {{.Content}}{{if .Proxied}} 代理{{end}}</div>
 <div class="d-md-none d-flex flex-wrap column-gap-2 row-gap-1 mt-1 text-secondary small">{{if .ServerName}}<span>{{.ServerName}}</span>{{end}}{{if .PlacementNames}}<span>{{.PlacementNames}}</span>{{end}}{{range .Subscriptions}}<a class="text-secondary" href="{{navURL (printf "/admin/accounts/%d/edit" .AccountID) $.PageURL}}">{{if .Remark}}{{.Remark}}{{else}}{{.AccountNo}}{{end}}</a>{{end}}</div></td>
 <td class="d-none d-md-table-cell">{{if eq .TTL 1}}自动{{else}}{{.TTL}}{{end}}</td>
@@ -20,5 +20,16 @@
 )}}</td>
 </tr>{{else}}<tr><td colspan="6" class="text-center text-secondary py-4">{{if .Q}}没有符合条件的记录 <a href="{{$clear}}">清除筛选</a>{{else}}暂无记录{{end}}</td></tr>{{end}}</tbody></table></div>
 {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}</div>
+{{with .Form}}{{template "formModalOpen" (dict "ID" "recordModal" "Title" (or (and .ID "编辑 A 记录") "新增 A 记录") "Action" (or (and .ID (printf "/admin/domains/%d/records/%d" $.Domain.ID .ID)) (printf "/admin/domains/%d/records" $.Domain.ID)) "Page" $ "Wide" true)}}
+<div class="row g-3">
+<div class="col-12 col-md-6"><label for="name" class="form-label required">记录名</label><div class="input-group"><input id="name" name="name" class="form-control" value="{{.Name}}" placeholder="@ 根域名，* 通配符" required><span class="input-group-text">.{{$.Domain.Domain}}</span></div></div>
+<div class="col-12 col-md-6"><label for="content" class="form-label required">IPv4 地址</label><input id="content" name="content" class="form-control" value="{{.Content}}" required></div>
+<div class="col-12 col-md-6"><label for="server_id" class="form-label">绑定服务器</label><select id="server_id" name="server_id" class="form-select" data-search data-dns-server-ip><option value="">不绑定</option>{{range $.Servers}}<option value="{{.ID}}" data-ip="{{.IP}}"{{if eq (printf "%d" .ID) $.Form.ServerSel}} selected{{end}}>{{if .Name}}{{.Name}}，{{end}}{{.IP}}</option>{{end}}</select><div class="form-hint">绑定后内容必须等于该服务器 IP{{if .PlacementNames}}；关联部署位：{{.PlacementNames}}{{end}}</div></div>
+<div class="col-12 col-md-6"><span class="form-label">TTL</span><div>120 秒</div><div class="form-hint">启用 Cloudflare 代理时为自动</div></div>
+{{if .Subscriptions}}<div class="col-12"><div class="form-hint">关联账户订阅：{{range .Subscriptions}}<a href="{{navURL (printf "/admin/accounts/%d/edit" .AccountID) $.PageURL}}">{{if .Remark}}{{.Remark}}{{else}}{{.AccountNo}}{{end}}</a> {{end}}</div></div>{{end}}
+<div class="col-12"><label for="remark" class="form-label">备注</label><input id="remark" name="remark" maxlength="255" class="form-control" value="{{.Remark}}"></div>
+<div class="col-12"><label class="form-check m-0"><input type="checkbox" class="form-check-input" name="proxied" value="1"{{if .Proxied}} checked{{end}}><span class="form-check-label">经 Cloudflare 代理（橙云）</span></label></div>
+</div>
+{{template "formModalClose" (dict "New" (not .ID))}}{{end}}
 {{end}}
 {{define "dnsStatus"}}{{if and (eq .Status "SYNCED") .TTLPending}}<span class="badge bg-yellow-lt">TTL 待推送</span>{{else if eq .Status "SYNCED"}}{{else if eq .Status "PENDING_CREATE"}}<span class="badge bg-yellow-lt">待创建</span>{{else if eq .Status "PENDING_UPDATE"}}<span class="badge bg-yellow-lt">待更新</span>{{else if eq .Status "PENDING_DELETE"}}<span class="badge bg-red-lt">待删除</span>{{else}}<span class="badge bg-red-lt">异常</span>{{end}}{{end}}

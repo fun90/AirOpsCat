@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
@@ -26,7 +27,7 @@ var emailRe = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 // UserRoles 是允许的角色。
 var UserRoles = []string{"ADMIN", "PARTNER", "VIP"}
 
-// ManagedUser 是管理后台维护的用户（不含密码和登录锁定状态）。
+// ManagedUser 是管理后台维护的用户（不含密码）。
 type ManagedUser struct {
 	ID           int64
 	Email        string
@@ -35,7 +36,8 @@ type ManagedUser struct {
 	Remark       string
 	Role         string
 	Disabled     bool
-	AccountCount int // 只读，列表和详情返回
+	AccountCount int        // 只读，列表和详情返回
+	LockTime     *time.Time // 只读，登录失败达到上限时的锁定时间；是否仍在锁定期由 auth 判断
 }
 
 func (u *ManagedUser) normalize() error {
@@ -100,11 +102,11 @@ func insertUser(ctx context.Context, q dbtx, u *ManagedUser, password string) er
 }
 
 const managedUserCols = `u.id, u.email, coalesce(u.nick_name,''), coalesce(u.remark_name,''), coalesce(u.remark,''), u.role, u.disabled,
-	(SELECT count(*) FROM account WHERE user_id = u.id)`
+	(SELECT count(*) FROM account WHERE user_id = u.id), u.lock_time`
 
 func scanManagedUser(row interface{ Scan(...any) error }) (*ManagedUser, error) {
 	var u ManagedUser
-	if err := row.Scan(&u.ID, &u.Email, &u.NickName, &u.RemarkName, &u.Remark, &u.Role, &u.Disabled, &u.AccountCount); err != nil {
+	if err := row.Scan(&u.ID, &u.Email, &u.NickName, &u.RemarkName, &u.Remark, &u.Role, &u.Disabled, &u.AccountCount, scanOptionalTime(&u.LockTime)); err != nil {
 		return nil, err
 	}
 	return &u, nil

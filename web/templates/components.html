@@ -8,6 +8,19 @@
      Class（可选，追加的类；表单跨多张卡片时用 form-actions-standalone 单独成条）。主按钮排在 DOM 首位，回车提交走主按钮。放在表单卡片末尾。 */}}
 {{define "formActions"}}<div class="card-footer form-actions{{with .Class}} {{.}}{{end}}"><button type="submit" class="btn btn-primary">{{with .Label}}{{.}}{{else}}{{if .New}}创建{{else}}保存{{end}}{{end}}</button>{{with .Extra}}<button type="submit" class="btn form-actions-extra" name="{{.Name}}" value="{{.Value}}">{{.Label}}</button>{{end}}{{with .Back}}<a href="{{.}}" class="btn btn-link form-actions-cancel">取消</a>{{end}}</div>{{end}}
 
+{{/* 弹窗编辑（docs/ui.md「弹窗编辑」）：formModalOpen 与 formModalClose 夹住字段，放在列表页 content 末尾。
+     formModalOpen 参数：ID（弹窗 id）、Title、Action（提交地址）、Page（页面数据，提供 CSRF/ListURL/Done/ModalOpen/ModalURL/FormErr）、
+     Wide（两列字段时用宽版）、NoAutofill（关闭浏览器自动填充）。formModalClose 参数：New（新增时主按钮为「创建」）。
+     formModalNew 是页头「+ 新增 X」：参数 ID、Label、Page、Editing（弹窗当前是编辑表单时改为链接到 ?new=1）。 */}}
+{{define "formModalNew"}}{{if .Editing}}<a href="{{withQuery .Page.ListURL "new" "1"}}" class="btn btn-primary">{{else}}<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#{{.ID}}">{{end}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>{{.Label}}{{if .Editing}}</a>{{else}}</button>{{end}}{{end}}
+{{define "formModalOpen"}}{{$p := .Page}}<div class="modal fade" id="{{.ID}}" tabindex="-1" aria-labelledby="{{.ID}}Title" aria-hidden="true" data-form-modal{{if $p.ModalOpen}} data-form-open data-form-url="{{$p.ModalURL}}"{{end}}><div class="modal-dialog modal-dialog-centered{{if .Wide}} modal-wide{{end}}"><form method="post" action="{{.Action}}" class="modal-content"{{if .NoAutofill}} autocomplete="off"{{end}}>
+<input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="list" value="{{$p.ListURL}}">{{with $p.Done}}<input type="hidden" name="done" value="{{.}}">{{end}}
+<div class="modal-header"><h2 class="modal-title" id="{{.ID}}Title">{{.Title}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+<div class="modal-body">{{with $p.FormErr}}<div class="alert alert-danger" role="alert">{{.}}</div>{{end}}{{end}}
+{{define "formModalClose"}}</div>
+<div class="modal-footer"><button type="button" class="btn btn-link" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">{{if .New}}创建{{else}}保存{{end}}</button></div>
+</form></div></div>{{end}}
+
 {{/* 危险操作卡片中的一行：参数 A（act 构造的操作）、Hint（说明）、CSRF。整张卡片写法：
      <div class="card danger-card"><div class="card-header"><h2 class="card-title text-danger">危险操作</h2></div><div class="card-body">{{template "dangerRow" …}}…</div></div> */}}
 {{define "dangerRow"}}<div class="danger-row"><div><div class="fw-medium">{{.A.Label}}</div>{{with .Hint}}<div class="form-hint mt-0">{{.}}</div>{{end}}</div>{{template "rowActionButton" (dict "A" .A "CSRF" .CSRF "Compact" false)}}</div>{{end}}

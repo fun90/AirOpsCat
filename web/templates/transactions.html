@@ -1,4 +1,4 @@
-{{define "actions"}}<a href="{{navURL "/admin/transactions/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增流水</a>{{end}}
+{{define "actions"}}{{template "formModalNew" (dict "ID" "txModal" "Label" "新增流水" "Page" . "Editing" .Form.ID)}}{{end}}
 {{define "content"}}
 <div class="small text-secondary mb-2" data-ledger-range>{{if and .StartDate .EndDate}}{{.StartDate}} 至 {{.EndDate}}{{else if .StartDate}}{{.StartDate}} 起{{else if .EndDate}}截至 {{.EndDate}}{{else}}全部日期{{end}}</div>
 <div class="card band mb-3"><div class="card-body d-flex divide-x"><div class="flex-fill min-w-0 d-flex align-items-center gap-2"><div class="min-w-0"><div class="subheader">收入</div><div class="h3 ledger-total text-break mb-0 text-green">{{cents .Totals.Income}}</div></div></div><div class="flex-fill min-w-0 d-flex align-items-center gap-2"><div class="min-w-0"><div class="subheader">支出</div><div class="h3 ledger-total text-break mb-0 text-red">{{cents .Totals.Expense}}</div></div></div><div class="flex-fill min-w-0 d-flex align-items-center gap-2"><div class="min-w-0"><div class="subheader">净额</div><div class="h3 ledger-total text-break mb-0">{{cents .Totals.Balance}}</div></div></div></div></div>
@@ -17,7 +17,7 @@
 <td class="account-cell text-break">
   <div class="d-flex align-items-center gap-2 min-w-0">
     {{if eq .Type 0}}<span class="badge bg-green-lt d-md-none flex-shrink-0">收入</span>{{else}}<span class="badge bg-red-lt d-md-none flex-shrink-0">支出</span>{{end}}
-    <a href="{{navURL (printf "/admin/transactions/%d/edit" .ID) $.PageURL}}" class="fw-medium text-reset text-break line-clamp-2">{{if .Description}}{{.Description}}{{else}}未填写说明{{end}}</a>
+    <a href="{{withQuery $.ListURL "edit" .ID}}" class="fw-medium text-reset text-break line-clamp-2">{{if .Description}}{{.Description}}{{else}}未填写说明{{end}}</a>
     <span class="d-md-none ms-auto fw-medium text-nowrap flex-shrink-0 {{if eq .Type 0}}text-green{{else}}text-red{{end}}">{{if eq .Type 0}}+{{cents .Amount}}{{else}}-{{cents .Amount}}{{end}}</span>
   </div>
   <div class="d-none d-md-block small text-secondary">{{dbtime .TransactionDate}}</div>
@@ -35,4 +35,15 @@
 )}}</td></tr>
 {{else}}{{template "emptyRow" (dict "Cols" 5 "Label" "收支流水" "Filtered" $filtered "Clear" "/admin/transactions")}}{{end}}
 </tbody></table></div>{{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}</div>
+{{with .Form}}{{template "formModalOpen" (dict "ID" "txModal" "Title" (or (and .ID "编辑流水") "新增流水") "Action" (or (and .ID (printf "/admin/transactions/%d" .ID)) "/admin/transactions") "Page" $ "Wide" true)}}
+<div class="row g-3">
+<div class="col-12 col-md-4"><label for="transaction_date" class="form-label required">发生日期</label><input id="transaction_date" name="transaction_date" type="date" class="form-control" value="{{.TransactionDate}}" required></div>
+<div class="col-6 col-md-4"><label for="type" class="form-label required">类型</label><select id="type" name="type" class="form-select" required><option value="0"{{if eq .Type "0"}} selected{{end}}>收入</option><option value="1"{{if eq .Type "1"}} selected{{end}}>支出</option></select></div>
+<div class="col-6 col-md-4"><label for="amount" class="form-label required">金额（元）</label><input id="amount" name="amount" inputmode="decimal" class="form-control" value="{{.Amount}}" required></div>
+<div class="col-12"><label for="business_ref" class="form-label">关联业务</label><select id="business_ref" name="business_ref" class="form-select" data-search><option value="">不关联业务</option>{{range $.BusinessOptions}}<option value="{{.Table}}:{{.ID}}"{{if eq (printf "%s:%d" .Table .ID) $.Form.BusinessRef}} selected{{end}}>{{if eq .Table "account"}}账户{{else if eq .Table "domain"}}域名{{else}}服务器{{end}}：{{.Name}}</option>{{end}}</select></div>
+<div class="col-12 col-md-6"><label for="payment_method" class="form-label">付款方式</label><select id="payment_method" name="payment_method" class="form-select"><option value="">未填写</option>{{range $.PaymentMethods}}<option value="{{.}}"{{if eq . $.Form.PaymentMethod}} selected{{end}}>{{if eq . "WeChat"}}微信{{else if eq . "AliPay"}}支付宝{{else}}银行卡{{end}}</option>{{end}}</select></div>
+<div class="col-12 col-md-6"><label for="description" class="form-label">说明</label><input id="description" name="description" maxlength="255" class="form-control" value="{{.Description}}"></div>
+<div class="col-12"><label for="remark" class="form-label">备注</label><textarea id="remark" name="remark" maxlength="255" class="form-control" rows="3">{{.Remark}}</textarea></div>
+</div>
+{{template "formModalClose" (dict "New" (not .ID))}}{{end}}
 {{end}}

@@ -52,7 +52,7 @@ func TestDNSHTTPFlow(t *testing.T) {
 		v.Set("csrf", csrf)
 		return do(h, "POST", path, v, c, nil)
 	}
-	for _, p := range []string{"/admin/dns-providers", "/admin/dns-providers/new", "/admin/domains", "/admin/domains/new"} {
+	for _, p := range []string{"/admin/dns-providers", "/admin/dns-providers?new=1", "/admin/domains", "/admin/domains?new=1"} {
 		if w := do(h, "GET", p, nil, c, nil); w.Code != 200 {
 			t.Fatalf("%s %d %s", p, w.Code, w.Body.String())
 		}
@@ -67,8 +67,11 @@ func TestDNSHTTPFlow(t *testing.T) {
 	if !strings.Contains(body, "CF") || strings.Contains(body, "tok-abc") {
 		t.Fatal("列表应显示名称且不回显 Token")
 	}
-	if body := do(h, "GET", "/admin/dns-providers/1/edit", nil, c, nil).Body.String(); strings.Contains(body, "tok-abc") {
-		t.Fatal("编辑页不应回显 Token")
+	if body := do(h, "GET", "/admin/dns-providers?edit=1", nil, c, nil).Body.String(); strings.Contains(body, "tok-abc") || !strings.Contains(body, "已保存，留空表示不修改") {
+		t.Fatal("编辑弹窗不应回显 Token")
+	}
+	if w := post("/admin/dns-providers/1", url.Values{"name": {""}, "account_id": {"acc"}, "api_token": {"tok-new"}, "enabled": {"1"}}); w.Code != 422 || strings.Contains(w.Body.String(), "tok-new") || !strings.Contains(w.Body.String(), "data-form-open") {
+		t.Fatalf("校验失败应重开弹窗且不回显 Token: %d", w.Code)
 	}
 	if w := post("/admin/dns-providers/1/test", url.Values{}); w.Code != 303 || strings.Contains(w.Header().Get("Location"), "err=") {
 		t.Fatalf("测试连接 %d %s", w.Code, w.Header().Get("Location"))
@@ -111,7 +114,7 @@ func TestDNSHTTPFlow(t *testing.T) {
 	if _, err := a.DB.Exec(`UPDATE domain_dns_record SET status='PENDING_CREATE' WHERE id=1`); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/admin/domains/1/records/new", "/admin/domains/1/records/1/edit"} {
+	for _, path := range []string{"/admin/domains/1/records?new=1", "/admin/domains/1/records?edit=1"} {
 		w := do(h, "GET", path, nil, c, nil)
 		if w.Code != 200 {
 			t.Fatal(path, w.Code)
@@ -122,13 +125,13 @@ func TestDNSHTTPFlow(t *testing.T) {
 		if !strings.Contains(w.Body.String(), `data-dns-server-ip`) || !strings.Contains(w.Body.String(), `value="99" data-ip="192.0.2.99"`) {
 			t.Fatal("DNS 表单应提供服务器 IP 以便切换时自动填写", path)
 		}
-		if path == "/admin/domains/1/records/new" && !strings.Contains(w.Body.String(), `<div>120 秒</div>`) {
+		if path == "/admin/domains/1/records?new=1" && !strings.Contains(w.Body.String(), `<div>120 秒</div>`) {
 			t.Fatal("新增 DNS 记录表单默认 TTL 应为 120", path)
 		}
-		if path == "/admin/domains/1/records/1/edit" && !strings.Contains(w.Body.String(), "关联部署位：香港入口-1") {
+		if path == "/admin/domains/1/records?edit=1" && !strings.Contains(w.Body.String(), "关联部署位：香港入口-1") {
 			t.Fatal("DNS 编辑页应显示对应订阅名称", path)
 		}
-		if path == "/admin/domains/1/records/1/edit" && (!strings.Contains(w.Body.String(), "关联账户订阅：") || strings.Contains(w.Body.String(), "关联账户订阅定制") || !strings.Contains(w.Body.String(), "测试账户备注") || !strings.Contains(w.Body.String(), `href="/admin/accounts/99/edit?back=%2Fadmin%2Fdomains%2F1%2Frecords%2F1%2Fedit"`)) {
+		if path == "/admin/domains/1/records?edit=1" && (!strings.Contains(w.Body.String(), "关联账户订阅：") || strings.Contains(w.Body.String(), "关联账户订阅定制") || !strings.Contains(w.Body.String(), "测试账户备注") || !strings.Contains(w.Body.String(), `href="/admin/accounts/99/edit?back=%2Fadmin%2Fdomains%2F1%2Frecords%3Fedit%3D1"`)) {
 			t.Fatal("DNS 编辑页应显示可点击的关联账户订阅", path)
 		}
 	}

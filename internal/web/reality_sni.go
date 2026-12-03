@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
-	"strconv"
 
 	"github.com/fun90/airopscat/internal/singbox"
 	"github.com/fun90/airopscat/internal/store"
@@ -58,18 +57,18 @@ func (s *Server) realitySNIRoutes(m *http.ServeMux) {
 }
 
 func (s *Server) realitySNIList(w http.ResponseWriter, r *http.Request) {
-	var edit *store.RealitySNI
-	if raw := r.URL.Query().Get("edit"); raw != "" {
-		id, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || id <= 0 {
-			http.Error(w, "候选 ID 不正确", 400)
-			return
-		}
+	id, ok := modalEditID(w, r)
+	if !ok {
+		return
+	}
+	edit := &store.RealitySNI{Enabled: true}
+	if id != 0 {
 		list, err := store.RealitySNIs(r.Context(), s.DB, false)
 		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
+		edit = nil
 		for _, v := range list {
 			if v.ID == id {
 				edit = &v
@@ -81,13 +80,11 @@ func (s *Server) realitySNIList(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if edit == nil {
-		edit = &store.RealitySNI{Enabled: true}
-	}
-	s.realitySNIPage(w, r, http.StatusOK, edit, "")
+	s.realitySNIPage(w, r, r, http.StatusOK, edit, "", id != 0 || modalNew(r))
 }
 
-func (s *Server) realitySNIPage(w http.ResponseWriter, r *http.Request, status int, form *store.RealitySNI, formErr string) {
+// realitySNIPage 渲染候选列表；open 时自动打开新增/编辑弹窗。
+func (s *Server) realitySNIPage(w http.ResponseWriter, r, post *http.Request, status int, form *store.RealitySNI, formErr string, open bool) {
 	list, err := store.RealitySNIs(r.Context(), s.DB, false)
 	if err != nil {
 		s.fail(w, r, err)
@@ -95,7 +92,7 @@ func (s *Server) realitySNIPage(w http.ResponseWriter, r *http.Request, status i
 	}
 	d := s.pageData(r, "Reality SNI", "reality-sni")
 	d["List"], d["Form"], d["FormErr"] = list, form, formErr
-	d["New"] = r.URL.Query().Get("new") == "1"
+	formModalData(d, r, post, "/admin/reality-sni", open, form.ID)
 	s.render(w, "reality_sni", status, d)
 }
 
@@ -107,7 +104,7 @@ func (s *Server) realitySNISave(w http.ResponseWriter, r *http.Request) {
 	v := &store.RealitySNI{ID: id, Domain: formValue(r, "domain"), Note: formValue(r, "note"), Enabled: r.PostFormValue("enabled") == "1"}
 	err := store.SaveRealitySNI(r.Context(), s.DB, v)
 	if errors.Is(err, store.ErrInvalid) || errors.Is(err, store.ErrConflict) {
-		s.realitySNIPage(w, r, http.StatusUnprocessableEntity, v, err.Error())
+		s.realitySNIPage(w, modalListRequest(r, "/admin/reality-sni"), r, http.StatusUnprocessableEntity, v, err.Error(), true)
 		return
 	}
 	if errors.Is(err, sql.ErrNoRows) {
@@ -118,5 +115,5 @@ func (s *Server) realitySNISave(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, fmt.Errorf("保存 Reality SNI: %w", err))
 		return
 	}
-	redirectNotice(w, r, "/admin/reality-sni", "msg", "候选已保存，已有节点配置保持不变")
+	redirectModalSaved(w, r, "/admin/reality-sni", "候选已保存，已有节点配置保持不变")
 }

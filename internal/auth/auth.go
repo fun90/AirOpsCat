@@ -106,6 +106,11 @@ func (s *Service) Login(ctx context.Context, email, password string) (*store.Use
 }
 
 // IssueToken 生成会话令牌：b64url(email).过期秒.b64url(HMAC)。签名包含密码哈希，改密码后旧令牌失效。
+// Locked 判断锁定时间是否仍在锁定期内。
+func (s *Service) Locked(lockTime *time.Time) bool {
+	return lockTime != nil && s.Now().Before(lockTime.Add(LockDuration))
+}
+
 func (s *Service) IssueToken(u *store.User, maxAge time.Duration) string {
 	payload := base64.RawURLEncoding.EncodeToString([]byte(u.Email)) + "." + strconv.FormatInt(s.Now().Add(maxAge).Unix(), 10)
 	return payload + "." + s.sign(payload, u.Password)

@@ -3,7 +3,6 @@ package web
 import (
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/fun90/airopscat/internal/store"
@@ -18,24 +17,36 @@ type UserForm struct {
 
 func (s *Server) userRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /admin/users", s.userList)
-	m.HandleFunc("GET /admin/users/new", func(w http.ResponseWriter, r *http.Request) {
-		s.userForm(w, r, "新增用户", http.StatusOK, &UserForm{Role: "VIP"}, "")
+	m.HandleFunc("GET /admin/users/new", func(w http.ResponseWriter, r *http.Request) { redirectLegacyForm(w, r, "/admin/users", 0) })
+	m.HandleFunc("GET /admin/users/{id}/edit", func(w http.ResponseWriter, r *http.Request) {
+		if id, ok := pathID(w, r, "id"); ok {
+			redirectLegacyForm(w, r, "/admin/users", id)
+		}
 	})
-	m.HandleFunc("GET /admin/users/{id}/edit", s.userEdit)
 	m.HandleFunc("POST /admin/users", s.userSave)
 	m.HandleFunc("POST /admin/users/{id}", s.userSave)
 	m.HandleFunc("POST /admin/users/{id}/delete", s.userDelete)
 	m.HandleFunc("POST /admin/users/{id}/unlock", s.userUnlock)
 }
 
-func (s *Server) userForm(w http.ResponseWriter, r *http.Request, title string, status int, f *UserForm, msg string) {
-	d := s.pageData(r, title, "users")
-	d["Form"], d["Roles"], d["FormErr"] = f, store.UserRoles, msg
-	editPageNavigation(d, r, "/admin/users")
-	s.render(w, "user_form", status, d)
+func (s *Server) userList(w http.ResponseWriter, r *http.Request) {
+	id, ok := modalEditID(w, r)
+	if !ok {
+		return
+	}
+	f := &UserForm{Role: "VIP"}
+	if id != 0 {
+		u, err := store.ManagedUserByID(r.Context(), s.DB, id)
+		if !s.recordFound(w, r, u != nil, err) {
+			return
+		}
+		f = &UserForm{ID: u.ID, Email: u.Email, NickName: u.NickName, RemarkName: u.RemarkName, Remark: u.Remark, Role: u.Role, Disabled: u.Disabled}
+	}
+	s.userPage(w, r, r, http.StatusOK, f, "", id != 0 || modalNew(r))
 }
 
-func (s *Server) userList(w http.ResponseWriter, r *http.Request) {
+// userPage 渲染用户列表；open 时自动打开新增/编辑弹窗。
+func (s *Server) userPage(w http.ResponseWriter, r, post *http.Request, status int, f *UserForm, msg string, open bool) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	page, size := pageParams(r)
 	list, total, err := store.ManagedUserList(r.Context(), s.DB, q, page, size)
@@ -43,19 +54,15 @@ func (s *Server) userList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	d := s.pageData(r, "用户", "users")
-	d["List"], d["Q"], d["Page"], d["Pages"] = list, q, page, (total+size-1)/size
-	s.render(w, "users", http.StatusOK, d)
-}
-
-func (s *Server) userEdit(w http.ResponseWriter, r *http.Request) {
-	id := idFrom(r)
-	u, err := store.ManagedUserByID(r.Context(), s.DB, id)
-	if !s.recordFound(w, r, u != nil, err) {
-		return
+	locked := map[int64]bool{}
+	for _, u := range list {
+		locked[u.ID] = s.Auth.Locked(u.LockTime)
 	}
-	s.userForm(w, r, "编辑用户", http.StatusOK, &UserForm{ID: u.ID, Email: u.Email, NickName: u.NickName,
-		RemarkName: u.RemarkName, Remark: u.Remark, Role: u.Role, Disabled: u.Disabled}, "")
+	d := s.pageData(r, "用户", "users")
+	d["List"], d["Q"], d["Page"], d["Pages"], d["Locked"] = list, q, page, (total+size-1)/size, locked
+	d["Form"], d["Roles"], d["FormErr"] = f, store.UserRoles, msg
+	formModalData(d, r, post, "/admin/users", open, f.ID)
+	s.render(w, "users", status, d)
 }
 
 func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
@@ -72,18 +79,14 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 	// 密码不 trim：空白也是合法密码字符；为空表示保留旧密码
 	err := store.SaveManagedUser(r.Context(), s.DB, u, r.PostFormValue("password"))
 	if err == nil {
-		redirectEdit(w, r, "/admin/users", "msg", "用户已保存")
+		redirectModalSaved(w, r, "/admin/users", "用户已保存")
 		return
 	}
 	if !errors.Is(err, store.ErrInvalid) && !errors.Is(err, store.ErrConflict) {
 		s.fail(w, r, err)
 		return
 	}
-	title := "新增用户"
-	if id != 0 {
-		title = "编辑用户"
-	}
-	s.userForm(w, r, title, http.StatusUnprocessableEntity, f, err.Error())
+	s.userPage(w, modalListRequest(r, "/admin/users"), r, http.StatusUnprocessableEntity, f, err.Error(), true)
 }
 
 func (s *Server) userUnlock(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +99,7 @@ func (s *Server) userUnlock(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	redirectMsg(w, r, "/admin/users/"+strconv.FormatInt(id, 10)+"/edit", "msg", "用户登录锁定已解除")
+	redirectMsg(w, r, "/admin/users", "msg", "用户登录锁定已解除")
 }
 
 func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) {

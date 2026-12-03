@@ -1,4 +1,4 @@
-{{define "actions"}}<a href="{{navURL "/admin/users/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增用户</a>{{end}}
+{{define "actions"}}{{template "formModalNew" (dict "ID" "userModal" "Label" "新增用户" "Page" . "Editing" .Form.ID)}}{{end}}
 {{define "content"}}
 <div class="card sheet">
     <div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "邮箱 / 昵称 / 备注名 / 备注" "Clear" "/admin/users")}}</div>
@@ -11,8 +11,8 @@
                 <td class="d-none d-md-table-cell">{{.ID}}</td>
                 <td class="text-break">
                     <div class="d-flex align-items-center gap-2 min-w-0">
-                        <a href="{{navURL (printf "/admin/users/%d/edit" .ID) $.PageURL}}" class="fw-medium text-truncate">{{.Email}}</a>
-                        {{if .Disabled}}<span class="badge bg-secondary-lt flex-shrink-0">已禁用</span>{{end}}
+                        <a href="{{withQuery $.ListURL "edit" .ID}}" class="fw-medium text-truncate">{{.Email}}</a>
+                        {{if .Disabled}}<span class="badge bg-secondary-lt flex-shrink-0">已禁用</span>{{end}}{{if index $.Locked .ID}}<span class="badge bg-red-lt flex-shrink-0">已锁定</span>{{end}}
                     </div>
                     <div class="d-md-none d-flex flex-wrap align-items-center column-gap-2 row-gap-1 small text-secondary mt-1"><span>{{.Role}}</span>{{if .NickName}}<span>{{.NickName}}</span>{{end}}{{if .RemarkName}}<span>{{.RemarkName}}</span>{{end}}{{if .Remark}}<span class="text-truncate">{{.Remark}}</span>{{end}}</div>
                 </td>
@@ -20,7 +20,8 @@
                 <td class="d-none d-md-table-cell">{{.RemarkName}}{{if .Remark}}<div class="text-secondary small">{{.Remark}}</div>{{end}}</td>
                 <td class="d-none d-md-table-cell">{{.Role}}</td>
                 <td>{{template "rowActions" (rowActions $.CSRF
-                    (when (ne .ID $.User.ID) (act "post" "删除" (printf "/admin/users/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除用户「%s」？" .Email)))
+                    (when (index $.Locked .ID) (act "post" "解除锁定" (printf "/admin/users/%d/unlock" .ID) "Icon" "lock-open" "Fields" (dict "back" $.ListURL) "Confirm" (printf "解除「%s」的登录锁定并清零失败次数？" .Email)))
+                    (when (ne .ID $.User.ID) (act "post" "删除" (printf "/admin/users/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除用户「%s」？" .Email) "Fields" (dict "back" $.ListURL)))
                 )}}</td>
             </tr>
             {{else}}{{template "emptyRow" (dict "Cols" 6 "Label" "用户" "Filtered" .Q "Clear" "/admin/users")}}{{end}}
@@ -29,4 +30,15 @@
     </div>
     {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}
 </div>
+{{with .Form}}{{template "formModalOpen" (dict "ID" "userModal" "Title" (or (and .ID "编辑用户") "新增用户") "Action" (or (and .ID (printf "/admin/users/%d" .ID)) "/admin/users") "Page" $ "Wide" true "NoAutofill" true)}}
+<div class="row g-3">
+    <div class="col-md-6"><label class="form-label required" for="email">邮箱</label><input type="email" class="form-control" id="email" name="email" value="{{.Email}}" spellcheck="false" autocapitalize="off" autocomplete="off" required></div>
+    <div class="col-md-6"><label class="form-label" for="nick_name">昵称</label><input class="form-control" id="nick_name" name="nick_name" value="{{.NickName}}"></div>
+    <div class="col-md-6"><label class="form-label" for="remark_name">备注名</label><input class="form-control" id="remark_name" name="remark_name" value="{{.RemarkName}}"></div>
+    <div class="col-md-6"><label class="form-label" for="role">角色</label><select class="form-select" id="role" name="role">{{range $.Roles}}<option value="{{.}}"{{if eq . $.Form.Role}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div class="col-12"><label class="form-label{{if not .ID}} required{{end}}" for="password">密码</label><input type="password" class="form-control" id="password" name="password" autocomplete="new-password"{{if not .ID}} required{{end}} placeholder="{{if .ID}}留空表示不修改{{end}}"></div>
+    <div class="col-12"><label class="form-label" for="remark">备注</label><textarea class="form-control" id="remark" name="remark" rows="3">{{.Remark}}</textarea></div>
+    <div class="col-12"><label class="form-check m-0"><input type="checkbox" class="form-check-input" name="disabled" value="1"{{if .Disabled}} checked{{end}}><span class="form-check-label">禁用（不能登录）</span></label></div>
+</div>
+{{template "formModalClose" (dict "New" (not .ID))}}{{end}}
 {{end}}

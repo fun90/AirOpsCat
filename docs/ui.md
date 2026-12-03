@@ -14,14 +14,14 @@
 
 ## 页面模式
 
-公共片段在 `web/templates/components.html`：`backLink`（返回）、`formActions`（保存栏）、`searchBar` / `filterToggle` / `filterClear`（筛选栏）、`statusTabs`（状态标签页）、`rowActions`（行操作）、`emptyRow`（空状态）、`dangerRow`（危险操作行）。Go 端：行操作分组在 `internal/web/row_actions.go`，状态标签页在 `internal/web/status_tabs.go`。用法见片段处的注释。
+公共片段在 `web/templates/components.html`：`backLink`（返回）、`formActions`（保存栏）、`formModalNew` / `formModalOpen` / `formModalClose`（弹窗编辑）、`searchBar` / `filterToggle` / `filterClear`（筛选栏）、`statusTabs`（状态标签页）、`rowActions`（行操作）、`emptyRow`（空状态）、`dangerRow`（危险操作行）。Go 端：行操作分组在 `internal/web/row_actions.go`，状态标签页在 `internal/web/status_tabs.go`，弹窗编辑的地址与跳转在 `internal/web/form_modal.go`。用法见片段处的注释。
 
 | 页面类型 | 参照 |
 |---|---|
 | 简单列表 | `users.html`、`domains.html` |
 | 带状态标签页与筛选下拉的列表 | `servers.html`、`accounts.html`、`nodes.html` |
-| 附属列表（弹窗编辑） | `tags.html`、`reality_sni.html` |
-| 简单编辑页 | `user_form.html`、`domain_form.html` |
+| 列表 + 弹窗编辑 | `users.html`、`domains.html`、`tags.html` |
+| 简单编辑页 | `route_rule_form.html` |
 | 复杂编辑页 | `server_form.html`、`account_form.html`、`node_form.html` |
 
 ### 列表页
@@ -39,13 +39,22 @@
 
 ### 编辑页
 
+- **选用**：字段不超过一屏、没有大块编辑器（JSON 编辑器、多选部署位）和运维侧栏的新增/编辑，一律用弹窗编辑（用户、DNS 服务商、域名、DNS 记录、收支流水、标签、Reality SNI）；其余用编辑页。
 - **简单编辑页**：一张表单卡片，统一窄版（`max-width` 约 720px，左对齐），字段两列栅格，移动端单列。
 - **复杂编辑页**（服务器、节点、账户）：概览卡（标题用 `edit-hero-title`）、`edit-layout` 双栏（`edit-main` 主表单 + `edit-side` 运维侧栏，宽屏加 `edit-layout-split`），字段用 `edit-section` / `edit-grid` / `edit-span-*`，危险操作放 `danger-card`。表单跨多张卡片时（节点），保存栏加 `form-actions-standalone` 单独成条。
 - **返回**：页头标题左侧放 ← 图标按钮，返回服务端生成的来源地址。
 - **保存栏**：固定在视口底部，包含「取消」和主按钮。新建页的主按钮是「创建」，编辑页是「保存」；业务专有动作沿用业务词（如立即开户）。
 - **错误**：字段错误显示在字段下方；无法归属到字段的错误，放在表单顶部的一条 `alert-danger`。
 - **危险操作**：统一放在页面底部的「危险操作」卡片，颜色规则同列表页。
-- **附属列表**（标签、Reality SNI、订阅定制）：使用标准列表页，新增和编辑在弹窗中完成。弹窗表单由服务端渲染：名称链接到 `?edit=ID`，弹窗带 `data-form-modal`，编辑、`?new=1` 或校验失败时加 `data-form-open` 自动打开（`form-modal.js`），关闭后地址栏去掉 `edit`、`new`。
+
+### 弹窗编辑
+
+- **结构**：标准列表页，页头主操作用 `formModalNew`，`content` 末尾用 `formModalOpen` + 字段 + `formModalClose` 组成表单弹窗。两列字段加 `Wide`（宽版约 720px），字段栅格同简单编辑页；单列字段用默认宽度。
+- **地址**：名称链接（或「编辑」行操作）指向 `withQuery $.ListURL "edit" .ID`，新增为 `?new=1`；列表地址保留筛选与分页。旧的 `/new`、`/{id}/edit` 地址跳转到对应弹窗（`redirectLegacyForm`）。其他页面进入新增时带 `done=<来源>`，保存后回到来源。
+- **服务端**：列表处理器读 `edit` / `new` 装载表单，交给 `formModalData`；表单提交携带 `list`（所在列表地址）和可选的 `done`。校验失败以 422 在 `modalListRequest` 还原的列表上重新渲染并自动打开弹窗，保留输入，密码与 Token 不回显；成功用 `redirectModalSaved` 跳回。
+- **前端**：`form-modal.js` 自动打开带 `data-form-open` 的弹窗，并把地址栏换成 `data-form-url`；关闭后去掉 `edit`、`new`、`done`。
+- 行操作表单带 `"Fields" (dict "back" $.ListURL)`，操作后回到当前筛选列表。
+- 订阅定制（`account_bindings.html`）的弹窗含部署位联动与来源参数，沿用 `form-modal.js` 的自动打开，表单由该页自行组装。
 
 ### 弹窗与确认
 

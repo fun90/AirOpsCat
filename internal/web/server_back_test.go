@@ -10,9 +10,9 @@ import (
 )
 
 func TestEditorReturnNavigation(t *testing.T) {
-	h, a := newTestServer(t)
+	h, _ := newTestServer(t)
 	cookie := login(t, h, "admin@example.com")
-	for _, section := range []string{"accounts", "dns-providers", "domains", "nodes", "routes", "servers", "transactions", "users"} {
+	for _, section := range []string{"accounts", "nodes", "routes", "servers"} {
 		t.Run(section, func(t *testing.T) {
 			list := "/admin/" + section
 			entry := list + "/new"
@@ -20,24 +20,88 @@ func TestEditorReturnNavigation(t *testing.T) {
 			assertEditorExit(t, do(h, "GET", entry+"?back="+url.QueryEscape("/admin?msg=旧提示"), nil, cookie, nil), http.StatusOK, "/admin")
 		})
 	}
+}
 
-	source := "/admin/transactions?page=2&q=%E6%94%B6%E5%85%A5&start_date="
-	entry := "/admin/transactions/new?back=" + url.QueryEscape(source)
-	list := do(h, "GET", source, nil, cookie, nil)
-	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `href="`+html.EscapeString(entry)+`"`) {
-		t.Fatalf("列表未生成含筛选条件的编辑入口，状态 %d", list.Code)
+func TestFormModalNavigation(t *testing.T) {
+	h, a := newTestServer(t)
+	cookie := login(t, h, "admin@example.com")
+	for _, section := range []string{"dns-providers", "domains", "transactions", "users"} {
+		t.Run(section, func(t *testing.T) {
+			list := "/admin/" + section
+			// 旧入口跳转到列表弹窗；来自其他页面的 back 转为 done
+			assertRedirect(t, do(h, "GET", list+"/new", nil, cookie, nil), list+"?new=1")
+			assertRedirect(t, do(h, "GET", list+"/new?back="+url.QueryEscape("/admin?msg=旧提示"), nil, cookie, nil), list+"?done=%2Fadmin&new=1")
+			assertRedirect(t, do(h, "GET", list+"/new?back="+url.QueryEscape("https://evil.example/admin"), nil, cookie, nil), list+"?new=1")
+			w := do(h, "GET", list+"?new=1&done="+url.QueryEscape("/admin"), nil, cookie, nil)
+			assertFormModal(t, w, http.StatusOK, list, list+"?done=%2Fadmin&new=1")
+			if !strings.Contains(w.Body.String(), `name="done" value="/admin"`) {
+				t.Fatal("弹窗应携带跨页来源")
+			}
+			if w := do(h, "GET", list, nil, cookie, nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "data-form-open") {
+				t.Fatalf("普通列表不应自动打开弹窗，状态 %d", w.Code)
+			}
+		})
 	}
-	assertEditorExit(t, do(h, "GET", entry, nil, cookie, map[string]string{"Referer": "http://example.com/admin/servers"}), http.StatusOK, source)
-	form := url.Values{"csrf": {a.CSRFToken(cookie.Value)}, "back": {source}, "transaction_date": {"2026-10-20T12:00:00"}, "type": {"0"}, "amount": {"1.234"}}
-	assertEditorExit(t, do(h, "POST", "/admin/transactions", form, cookie, nil), http.StatusUnprocessableEntity, source)
+
+	csrf := a.CSRFToken(cookie.Value)
+	if _, err := a.DB.Exec(`INSERT INTO transactions (id, transaction_date, amount, type, description) VALUES (7, '2026-10-20 12:00:00', 100, 0, '测试收入')`); err != nil {
+		t.Fatal(err)
+	}
+	source := "/admin/transactions?q=%E6%B5%8B%E8%AF%95&start_date="
+	listPage := do(h, "GET", source, nil, cookie, nil)
+	if listPage.Code != http.StatusOK || !strings.Contains(listPage.Body.String(), `href="`+html.EscapeString("/admin/transactions?edit=7&q=%E6%B5%8B%E8%AF%95&start_date=")+`"`) {
+		t.Fatalf("列表未生成含筛选条件的编辑入口，状态 %d", listPage.Code)
+	}
+	// 校验失败：在提交时的筛选列表上重开弹窗，地址栏改回规范地址
+	form := url.Values{"csrf": {csrf}, "list": {source + "&edit=7"}, "transaction_date": {"2026-10-20T12:00:00"}, "type": {"0"}, "amount": {"1.234"}}
+	w := do(h, "POST", "/admin/transactions/7", form, cookie, nil)
+	assertFormModal(t, w, http.StatusUnprocessableEntity, source, "/admin/transactions?edit=7&q=%E6%B5%8B%E8%AF%95&start_date=")
+	if !strings.Contains(w.Body.String(), `value="1.234"`) || !strings.Contains(w.Body.String(), "测试收入") {
+		t.Fatal("校验失败应回显输入并保留筛选列表")
+	}
+	// 保存成功回到筛选列表；外站 done 被忽略
 	form.Set("amount", "12.34")
-	w := do(h, "POST", "/admin/transactions", form, cookie, nil)
-	target, err := url.Parse(w.Header().Get("Location"))
-	if err != nil || w.Code != http.StatusSeeOther || target.Query().Get("msg") == "" {
+	form.Set("done", "https://evil.example/")
+	assertRedirectNotice(t, do(h, "POST", "/admin/transactions/7", form, cookie, nil), source)
+	// 列表地址被篡改为其他页面时回退到列表本身
+	form.Set("list", "/admin/servers")
+	assertRedirectNotice(t, do(h, "POST", "/admin/transactions/7", form, cookie, nil), "/admin/transactions")
+	// 跨页来源：保存后回到来源
+	form.Set("done", "/admin?days=3")
+	assertRedirectNotice(t, do(h, "POST", "/admin/transactions/7", form, cookie, nil), "/admin?days=3")
+
+	// 用户密码校验失败时不回显
+	w = do(h, "POST", "/admin/users", url.Values{"csrf": {csrf}, "list": {"/admin/users?q=x"}, "email": {"bad"}, "password": {"secret-pass-123"}}, cookie, nil)
+	assertFormModal(t, w, http.StatusUnprocessableEntity, "/admin/users?q=x", "/admin/users?new=1&q=x")
+	if strings.Contains(w.Body.String(), "secret-pass-123") {
+		t.Fatal("校验失败不应回显密码")
+	}
+}
+
+func assertRedirect(t *testing.T, w *httptest.ResponseRecorder, target string) {
+	t.Helper()
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != target {
+		t.Fatalf("跳转 %d %q，期望 %q", w.Code, w.Header().Get("Location"), target)
+	}
+}
+
+func assertRedirectNotice(t *testing.T, w *httptest.ResponseRecorder, target string) {
+	t.Helper()
+	loc, err := url.Parse(w.Header().Get("Location"))
+	if err != nil || w.Code != http.StatusSeeOther || loc.Query().Get("msg") == "" {
 		t.Fatalf("保存重定向 %d %q", w.Code, w.Header().Get("Location"))
 	}
-	if got := adminPageURL(target.String()).String(); got != source {
-		t.Fatalf("保存回到 %q，期望 %q", got, source)
+	if got := adminPageURL(loc.String()); got == nil || got.String() != adminPageURL(target).String() {
+		t.Fatalf("保存回到 %q，期望 %q", loc, target)
+	}
+}
+
+func assertFormModal(t *testing.T, w *httptest.ResponseRecorder, status int, list, modal string) {
+	t.Helper()
+	body := w.Body.String()
+	if w.Code != status || !strings.Contains(body, `name="list" value="`+html.EscapeString(adminPageURL(list).String())+`"`) ||
+		!strings.Contains(body, `data-form-open data-form-url="`+html.EscapeString(modal)+`"`) {
+		t.Fatalf("状态 %d，弹窗应自动打开，列表 %q，地址 %q", w.Code, list, modal)
 	}
 }
 
@@ -54,10 +118,15 @@ func TestNestedReturnNavigation(t *testing.T) {
 	domains := "/admin/domains?page=2&q=example"
 	records := navURL("/admin/domains/3/records?q=hk", domains)
 	edit := navURL("/admin/domains/3/records/7/edit", records)
-	if got := editReturnURL(httptest.NewRequest("GET", edit, nil), "/admin/domains/3/records"); got != records {
-		t.Fatalf("记录编辑返回 %q，期望 %q", got, records)
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", edit, nil)
+	r.SetPathValue("id", "3")
+	redirectLegacyForm(w, r, "/admin/domains/3/records", 7)
+	target := adminPageURL(w.Header().Get("Location"))
+	if target == nil || target.Path != "/admin/domains/3/records" || target.Query().Get("edit") != "7" || target.Query().Get("q") != "hk" || target.Query().Get("back") != domains {
+		t.Fatalf("记录旧编辑页跳转 %q", w.Header().Get("Location"))
 	}
-	if got := editReturnURL(httptest.NewRequest("GET", records, nil), "/admin/domains"); got != domains {
+	if got := editReturnURL(httptest.NewRequest("GET", target.String(), nil), "/admin/domains"); got != domains {
 		t.Fatalf("记录列表返回 %q，期望 %q", got, domains)
 	}
 }
@@ -93,10 +162,10 @@ func TestTagEditReturnsToFilteredList(t *testing.T) {
 	const list = "/admin/tags?page=2&q=example"
 	const editor = "/admin/tags?edit=1&page=2&q=example"
 	w := do(h, "GET", editor, nil, cookie, nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `name="back" value="`+html.EscapeString(list)+`"`) || !strings.Contains(w.Body.String(), "data-form-open") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `name="list" value="`+html.EscapeString(list)+`"`) || !strings.Contains(w.Body.String(), "data-form-open") {
 		t.Fatalf("标签编辑弹窗应自动打开，保存后返回筛选列表，状态 %d", w.Code)
 	}
-	form := url.Values{"csrf": {a.CSRFToken(cookie.Value)}, "back": {editor}, "name": {"example"}}
+	form := url.Values{"csrf": {a.CSRFToken(cookie.Value)}, "list": {list}, "back": {editor}, "name": {"example"}}
 	for _, action := range []string{"/admin/tags/1", "/admin/tags/1/delete"} {
 		w := do(h, "POST", action, form, cookie, map[string]string{"Referer": "http://example.com" + editor})
 		target := adminPageURL(w.Header().Get("Location"))

@@ -21,6 +21,23 @@ func (s *Server) dnsClient(ctx context.Context, providerID int64) (*dns.Client, 
 }
 
 func (s *Server) dnsProviderList(w http.ResponseWriter, r *http.Request) {
+	id, ok := modalEditID(w, r)
+	if !ok {
+		return
+	}
+	p := &store.DNSProvider{Enabled: true}
+	if id != 0 {
+		var err error
+		p, err = store.DNSProviderByID(r.Context(), s.DB, id)
+		if !s.recordFound(w, r, p != nil, err) {
+			return
+		}
+	}
+	s.dnsProviderPage(w, r, r, http.StatusOK, p, "", id != 0 || modalNew(r))
+}
+
+// dnsProviderPage 渲染服务商列表；open 时自动打开新增/编辑弹窗。Token 只显示是否已保存，从不回显。
+func (s *Server) dnsProviderPage(w http.ResponseWriter, r, post *http.Request, status int, p *store.DNSProvider, msg string, open bool) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	page, size := pageParams(r)
 	list, total, err := store.DNSProviderList(r.Context(), s.DB, q, page, size)
@@ -30,30 +47,9 @@ func (s *Server) dnsProviderList(w http.ResponseWriter, r *http.Request) {
 	}
 	d := s.pageData(r, "DNS 服务商", "dns")
 	d["List"], d["Q"], d["Page"], d["Pages"] = list, q, page, (total+size-1)/size
-	s.render(w, "dns_providers", 200, d)
-}
-
-func (s *Server) dnsProviderForm(w http.ResponseWriter, r *http.Request, status int, p *store.DNSProvider, msg string) {
-	title := "新增 DNS 服务商"
-	if p.ID != 0 {
-		title = "编辑 DNS 服务商"
-	}
-	d := s.pageData(r, title, "dns")
 	d["Form"], d["FormErr"] = p, msg
-	editPageNavigation(d, r, "/admin/dns-providers")
-	s.render(w, "dns_provider_form", status, d)
-}
-
-func (s *Server) dnsProviderEdit(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-	p, err := store.DNSProviderByID(r.Context(), s.DB, id)
-	if !s.recordFound(w, r, p != nil, err) {
-		return
-	}
-	s.dnsProviderForm(w, r, 200, p, "")
+	formModalData(d, r, post, "/admin/dns-providers", open, p.ID)
+	s.render(w, "dns_providers", status, d)
 }
 
 func (s *Server) dnsProviderSave(w http.ResponseWriter, r *http.Request) {
@@ -71,11 +67,11 @@ func (s *Server) dnsProviderSave(w http.ResponseWriter, r *http.Request) {
 					p.HasToken = cur.HasToken
 				}
 			}
-			s.dnsProviderForm(w, r, 422, p, msg)
+			s.dnsProviderPage(w, modalListRequest(r, "/admin/dns-providers"), r, http.StatusUnprocessableEntity, p, msg, true)
 		}
 		return
 	}
-	redirectEdit(w, r, "/admin/dns-providers", "msg", "DNS 服务商已保存")
+	redirectModalSaved(w, r, "/admin/dns-providers", "DNS 服务商已保存")
 }
 
 func (s *Server) dnsProviderTest(w http.ResponseWriter, r *http.Request) {

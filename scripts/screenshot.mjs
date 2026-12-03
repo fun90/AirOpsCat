@@ -29,13 +29,13 @@ const MOBILE_ALL_PATHS = [
 // --all 额外覆盖的列表与新建页；编辑页从列表里取第一条记录的编辑链接。
 const ALL_EXTRA_PATHS = [
   '/admin/domains', '/admin/dns-providers', '/admin/routes', '/admin/reality-sni', '/admin/tags', '/admin/monitor', '/admin/backups',
-  '/admin/servers/new', '/admin/nodes/new', '/admin/accounts/new', '/admin/users/new', '/admin/domains/new', '/admin/dns-providers/new',
-  '/admin/routes/new', '/admin/transactions/new', '/admin/tags?new=1', '/admin/reality-sni?new=1',
+  '/admin/servers/new', '/admin/nodes/new', '/admin/accounts/new', '/admin/users?new=1', '/admin/domains?new=1', '/admin/dns-providers?new=1',
+  '/admin/routes/new', '/admin/transactions?new=1', '/admin/tags?new=1', '/admin/reality-sni?new=1',
 ];
 const EDIT_SOURCES = {
   '/admin/servers': /\/admin\/servers\/\d+\/edit/, '/admin/nodes': /\/admin\/nodes\/\d+\/edit/, '/admin/accounts': /\/admin\/accounts\/\d+\/edit/,
-  '/admin/users': /\/admin\/users\/\d+\/edit/, '/admin/domains': /\/admin\/domains\/\d+\/(?:edit|records)/, '/admin/dns-providers': /\/admin\/dns-providers\/\d+\/edit/,
-  '/admin/routes': /\/admin\/routes\/\d+\/edit/, '/admin/transactions': /\/admin\/transactions\/\d+\/edit/, '/admin/monitor': /\/admin\/monitor\/\d+/,
+  '/admin/users': /\/admin\/users\?edit=\d+/, '/admin/domains': /\/admin\/domains(?:\?edit=\d+|\/\d+\/records)/, '/admin/dns-providers': /\/admin\/dns-providers\?edit=\d+/,
+  '/admin/routes': /\/admin\/routes\/\d+\/edit/, '/admin/transactions': /\/admin\/transactions\?edit=\d+/, '/admin/monitor': /\/admin\/monitor\/\d+/,
   '/admin/accounts ': /\/admin\/accounts\/\d+\/bindings/,
 };
 let allMode = false;
@@ -133,7 +133,15 @@ try {
     const loaded = new Promise(resolve => waiters.set('Page.loadEventFired', resolve));
     await call('Page.navigate', { url: url.href });
     await loaded;
-    const { result } = await call('Runtime.evaluate', { expression: '({path: location.pathname, scrollWidth: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight})', returnByValue: true });
+    // 自动打开的表单弹窗（data-form-open）等动画结束后再量尺寸、截图；弹窗内的横向溢出同样计入。
+    const { result } = await call('Runtime.evaluate', { expression: `(async () => {
+      if (document.querySelector('.modal[data-form-open]')) {
+        for (let i = 0; i < 40 && !document.querySelector('.modal.show:not(.is-closing)'); i++) await new Promise(r => setTimeout(r, 50));
+        await new Promise(r => setTimeout(r, 400));
+      }
+      const modal = document.querySelector('.modal.show');
+      return {path: location.pathname, scrollWidth: Math.max(document.documentElement.scrollWidth, modal ? modal.scrollWidth : 0), height: document.documentElement.scrollHeight, modal: !!modal};
+    })()`, awaitPromise: true, returnByValue: true });
     const page = result.value;
     if (page.path === '/login') throw new Error('令牌无效或已过期，重新运行 scripts/local-prod.sh');
     let outPath = '';
@@ -144,7 +152,8 @@ try {
       outPath = join(outDir, `${slug}.png`);
     }
     if (outPath) {
-      const shot = await call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+      // 弹窗固定在视口内，只截视口；其他页面截整页。
+      const shot = await call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !page.modal });
       writeFileSync(outPath, Buffer.from(shot.data, 'base64'));
     }
     const label = outPath ? `${outPath} ` : `${target} `;

@@ -1,17 +1,26 @@
-{{define "actions"}}<a href="{{navURL "/admin/dns-providers/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>新增服务商</a>{{end}}
+{{define "actions"}}{{template "formModalNew" (dict "ID" "providerModal" "Label" "新增服务商" "Page" . "Editing" .Form.ID)}}{{end}}
 {{define "content"}}
 <div class="card sheet"><div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "名称 / 备注" "Clear" "/admin/dns-providers")}}</div>
 <div class="table-responsive"><table class="table table-vcenter card-table">
 <thead><tr><th>名称</th><th class="d-none d-md-table-cell">Account ID</th><th class="d-none d-md-table-cell">域名</th><th class="d-none d-md-table-cell">最近检查</th><th class="w-1"><span class="visually-hidden">操作</span></th></tr></thead>
 <tbody>{{range .List}}<tr>
-<td class="text-break"><div class="d-flex flex-wrap align-items-center gap-2"><a href="{{navURL (printf "/admin/dns-providers/%d/edit" .ID) $.PageURL}}" class="fw-medium">{{.Name}}</a>{{if not .Enabled}}<span class="badge bg-secondary-lt">已禁用</span>{{end}}{{if and .LastCheckTime (ne .LastCheckStatus "SUCCESS")}}<span class="badge bg-red-lt" title="{{.LastCheckMessage}}">检查失败</span>{{end}}</div>{{if .Remark}}<div class="text-secondary small">{{.Remark}}</div>{{end}}
+<td class="text-break"><div class="d-flex flex-wrap align-items-center gap-2"><a href="{{withQuery $.ListURL "edit" .ID}}" class="fw-medium">{{.Name}}</a>{{if not .Enabled}}<span class="badge bg-secondary-lt">已禁用</span>{{end}}{{if and .LastCheckTime (ne .LastCheckStatus "SUCCESS")}}<span class="badge bg-red-lt" title="{{.LastCheckMessage}}">检查失败</span>{{end}}</div>{{if .Remark}}<div class="text-secondary small">{{.Remark}}</div>{{end}}
 <div class="d-md-none text-secondary small mt-1">{{.Domains}} 个域名</div></td>
 <td class="d-none d-md-table-cell text-break">{{.AccountID}}</td><td class="d-none d-md-table-cell">{{.Domains}}</td>
 <td class="d-none d-md-table-cell text-secondary small">{{if .LastCheckTime}}{{.LastCheckTime}}{{else}}未检查{{end}}</td>
 <td>{{template "rowActions" (rowActions $.CSRF
-  (act "post" "测试" (printf "/admin/dns-providers/%d/test" .ID) "Icon" "plug-connected")
-  (act "post" "删除" (printf "/admin/dns-providers/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除服务商「%s」？" .Name))
+  (act "post" "测试" (printf "/admin/dns-providers/%d/test" .ID) "Icon" "plug-connected" "Fields" (dict "back" $.ListURL))
+  (act "post" "删除" (printf "/admin/dns-providers/%d/delete" .ID) "Icon" "trash" "Tone" "danger" "Confirm" (printf "确定删除服务商「%s」？" .Name) "Fields" (dict "back" $.ListURL))
 )}}</td>
 </tr>{{else}}{{template "emptyRow" (dict "Cols" 5 "Label" "DNS 服务商" "Filtered" .Q "Clear" "/admin/dns-providers")}}{{end}}</tbody></table></div>
 {{if gt .Pages 1}}<div class="card-footer d-flex">{{template "pager" .}}</div>{{end}}</div>
+{{with .Form}}{{template "formModalOpen" (dict "ID" "providerModal" "Title" (or (and .ID "编辑 DNS 服务商") "新增 DNS 服务商") "Action" (or (and .ID (printf "/admin/dns-providers/%d" .ID)) "/admin/dns-providers") "Page" $ "Wide" true "NoAutofill" true)}}
+<div class="row g-3">
+<div class="col-12 col-md-6"><label for="name" class="form-label required">名称</label><input id="name" name="name" maxlength="100" class="form-control" value="{{.Name}}" required></div>
+<div class="col-12 col-md-6"><label for="account_id" class="form-label required">Cloudflare Account ID</label><input id="account_id" name="account_id" class="form-control" spellcheck="false" autocapitalize="off" autocomplete="off" value="{{.AccountID}}" required></div>
+<div class="col-12"><label for="api_token" class="form-label{{if not .ID}} required{{end}}">API Token</label><input id="api_token" name="api_token" type="password" class="form-control" autocomplete="new-password" placeholder="{{if .HasToken}}已保存，留空表示不修改{{end}}"{{if not .ID}} required{{end}}><div class="form-hint">需要 Zone.DNS 编辑权限</div></div>
+<div class="col-12"><label for="remark" class="form-label">备注</label><input id="remark" name="remark" maxlength="255" class="form-control" value="{{.Remark}}"></div>
+<div class="col-12"><label class="form-check m-0"><input type="checkbox" class="form-check-input" name="enabled" value="1"{{if .Enabled}} checked{{end}}><span class="form-check-label">启用</span></label></div>
+</div>
+{{template "formModalClose" (dict "New" (not .ID))}}{{end}}
 {{end}}

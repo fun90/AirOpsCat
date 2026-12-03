@@ -26,20 +26,24 @@ func lockDomain(id int64) func() {
 
 func (s *Server) dnsRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /admin/dns-providers", s.dnsProviderList)
-	m.HandleFunc("GET /admin/dns-providers/new", func(w http.ResponseWriter, r *http.Request) {
-		s.dnsProviderForm(w, r, 200, &store.DNSProvider{Enabled: true}, "")
+	m.HandleFunc("GET /admin/dns-providers/new", func(w http.ResponseWriter, r *http.Request) { redirectLegacyForm(w, r, "/admin/dns-providers", 0) })
+	m.HandleFunc("GET /admin/dns-providers/{id}/edit", func(w http.ResponseWriter, r *http.Request) {
+		if id, ok := pathID(w, r, "id"); ok {
+			redirectLegacyForm(w, r, "/admin/dns-providers", id)
+		}
 	})
-	m.HandleFunc("GET /admin/dns-providers/{id}/edit", s.dnsProviderEdit)
 	m.HandleFunc("POST /admin/dns-providers", s.dnsProviderSave)
 	m.HandleFunc("POST /admin/dns-providers/{id}", s.dnsProviderSave)
 	m.HandleFunc("POST /admin/dns-providers/{id}/test", s.dnsProviderTest)
 	m.HandleFunc("POST /admin/dns-providers/{id}/delete", s.dnsProviderDelete)
 
 	m.HandleFunc("GET /admin/domains", s.domainList)
-	m.HandleFunc("GET /admin/domains/new", func(w http.ResponseWriter, r *http.Request) {
-		s.domainForm(w, r, 200, &store.DNSDomain{}, "")
+	m.HandleFunc("GET /admin/domains/new", func(w http.ResponseWriter, r *http.Request) { redirectLegacyForm(w, r, "/admin/domains", 0) })
+	m.HandleFunc("GET /admin/domains/{id}/edit", func(w http.ResponseWriter, r *http.Request) {
+		if id, ok := pathID(w, r, "id"); ok {
+			redirectLegacyForm(w, r, "/admin/domains", id)
+		}
 	})
-	m.HandleFunc("GET /admin/domains/{id}/edit", s.domainEdit)
 	m.HandleFunc("POST /admin/domains", s.domainSave)
 	m.HandleFunc("POST /admin/domains/{id}", s.domainSave)
 	m.HandleFunc("POST /admin/domains/{id}/delete", s.domainDelete)
@@ -47,8 +51,20 @@ func (s *Server) dnsRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /admin/domains/{id}/push", s.domainPush)
 
 	m.HandleFunc("GET /admin/domains/{id}/records", s.recordList)
-	m.HandleFunc("GET /admin/domains/{id}/records/new", s.recordNew)
-	m.HandleFunc("GET /admin/domains/{id}/records/{rid}/edit", s.recordEdit)
+	m.HandleFunc("GET /admin/domains/{id}/records/new", func(w http.ResponseWriter, r *http.Request) {
+		if id, ok := pathID(w, r, "id"); ok {
+			redirectLegacyForm(w, r, s.recordsBack(id), 0)
+		}
+	})
+	m.HandleFunc("GET /admin/domains/{id}/records/{rid}/edit", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r, "id")
+		if !ok {
+			return
+		}
+		if rid, ok := pathID(w, r, "rid"); ok {
+			redirectLegacyForm(w, r, s.recordsBack(id), rid)
+		}
+	})
 	m.HandleFunc("POST /admin/domains/{id}/records", s.recordSave)
 	m.HandleFunc("POST /admin/domains/{id}/records/{rid}", s.recordSave)
 	m.HandleFunc("POST /admin/domains/{id}/records/{rid}/delete", s.recordDelete)
@@ -93,16 +109,17 @@ func (s *Server) deleteDone(w http.ResponseWriter, r *http.Request, err error, b
 // ---------- 域名 ----------
 
 func (s *Server) domainList(w http.ResponseWriter, r *http.Request) {
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	page, size := pageParams(r)
-	list, total, err := store.DNSDomainList(r.Context(), s.DB, q, page, size)
-	if err != nil {
-		s.fail(w, r, err)
+	id, ok := modalEditID(w, r)
+	if !ok {
 		return
 	}
-	d := s.pageData(r, "域名", "domains")
-	d["List"], d["Q"], d["Page"], d["Pages"] = list, q, page, (total+size-1)/size
-	s.render(w, "domains", 200, d)
+	dm := &store.DNSDomain{}
+	if id != 0 {
+		if dm = s.domainOr404(w, r, id); dm == nil {
+			return
+		}
+	}
+	s.domainPage(w, r, r, http.StatusOK, dm, "", id != 0 || modalNew(r))
 }
 
 type domainFormData struct {
@@ -110,37 +127,32 @@ type domainFormData struct {
 	PriceText string
 }
 
-func (s *Server) domainForm(w http.ResponseWriter, r *http.Request, status int, dm *store.DNSDomain, msg string) {
+// domainPage 渲染域名列表；open 时自动打开新增/编辑弹窗。
+func (s *Server) domainPage(w http.ResponseWriter, r, post *http.Request, status int, dm *store.DNSDomain, msg string, open bool) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	page, size := pageParams(r)
+	list, total, err := store.DNSDomainList(r.Context(), s.DB, q, page, size)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	provs, err := store.DNSEnabledProviders(r.Context(), s.DB)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	title := "新增域名"
-	if dm.ID != 0 {
-		title = "编辑域名"
-	}
 	f := domainFormData{DNSDomain: dm}
 	if dm.Price != nil {
 		f.PriceText = store.FormatCents(*dm.Price)
 	}
-	if v := r.PostFormValue("price"); v != "" {
+	if v := post.PostFormValue("price"); v != "" {
 		f.PriceText = v
 	}
-	d := s.pageData(r, title, "domains")
+	d := s.pageData(r, "域名", "domains")
+	d["List"], d["Q"], d["Page"], d["Pages"] = list, q, page, (total+size-1)/size
 	d["Form"], d["FormErr"], d["Providers"] = f, msg, provs
-	editPageNavigation(d, r, "/admin/domains")
-	s.render(w, "domain_form", status, d)
-}
-
-func (s *Server) domainEdit(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-	if dm := s.domainOr404(w, r, id); dm != nil {
-		s.domainForm(w, r, 200, dm, "")
-	}
+	formModalData(d, r, post, "/admin/domains", open, dm.ID)
+	s.render(w, "domains", status, d)
 }
 
 func (s *Server) domainSave(w http.ResponseWriter, r *http.Request) {
@@ -155,11 +167,11 @@ func (s *Server) domainSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := store.SaveDNSDomain(r.Context(), s.DB, dm, r.PostFormValue("price")); err != nil {
 		if msg, ok := s.saveErr(w, r, err); ok {
-			s.domainForm(w, r, 422, dm, msg)
+			s.domainPage(w, modalListRequest(r, "/admin/domains"), r, http.StatusUnprocessableEntity, dm, msg, true)
 		}
 		return
 	}
-	redirectEdit(w, r, "/admin/domains", "msg", "域名已保存")
+	redirectModalSaved(w, r, "/admin/domains", "域名已保存")
 }
 
 func (s *Server) domainDelete(w http.ResponseWriter, r *http.Request) {
@@ -288,17 +300,23 @@ func (s *Server) recordList(w http.ResponseWriter, r *http.Request) {
 	if dm == nil {
 		return
 	}
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	page, size := pageParams(r)
-	list, total, err := store.DNSRecordList(r.Context(), s.DB, id, q, page, size)
-	if err != nil {
-		s.fail(w, r, err)
+	rid, ok := modalEditID(w, r)
+	if !ok {
 		return
 	}
-	d := s.pageData(r, dm.Domain+" 的 DNS 记录", "domains")
-	d["Domain"], d["List"], d["Q"], d["Page"], d["Pages"], d["ListURL"] = dm, list, q, page, (total+size-1)/size, r.URL.RequestURI()
-	editPageNavigation(d, r, "/admin/domains")
-	s.render(w, "dns_records", 200, d)
+	rec := &store.DNSRecord{DomainID: id, TTL: store.DefaultDNSTTL}
+	if rid != 0 {
+		var err error
+		if rec, err = store.DNSRecordByID(r.Context(), s.DB, rid); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if rec == nil || rec.DomainID != id || rec.Type != "A" {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	s.recordPage(w, r, r, http.StatusOK, dm, rec, "", rid != 0 || modalNew(r))
 }
 
 type recordFormData struct {
@@ -306,60 +324,30 @@ type recordFormData struct {
 	ServerSel string
 }
 
-func (s *Server) recordForm(w http.ResponseWriter, r *http.Request, status int, dm *store.DNSDomain, rec *store.DNSRecord, msg string) {
+// recordPage 渲染域名的记录列表；open 时自动打开 A 记录新增/编辑弹窗。
+func (s *Server) recordPage(w http.ResponseWriter, r, post *http.Request, status int, dm *store.DNSDomain, rec *store.DNSRecord, msg string, open bool) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	page, size := pageParams(r)
+	list, total, err := store.DNSRecordList(r.Context(), s.DB, dm.ID, q, page, size)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	servers, err := store.DNSServerOptions(r.Context(), s.DB)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	title := "新增 A 记录"
-	if rec.ID != 0 {
-		title = "编辑 A 记录"
-	}
 	f := recordFormData{DNSRecord: rec}
 	if rec.ServerID != nil {
 		f.ServerSel = strconv.FormatInt(*rec.ServerID, 10)
 	}
-	d := s.pageData(r, title, "domains")
-	d["Domain"], d["Form"], d["FormErr"], d["Servers"] = dm, f, msg, servers
-	editPageNavigation(d, r, s.recordsBack(dm.ID))
-	s.render(w, "dns_record_form", status, d)
-}
-
-func (s *Server) recordNew(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-	if dm := s.domainOr404(w, r, id); dm != nil {
-		s.recordForm(w, r, 200, dm, &store.DNSRecord{DomainID: id, TTL: store.DefaultDNSTTL}, "")
-	}
-}
-
-func (s *Server) recordEdit(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-	rid, ok := pathID(w, r, "rid")
-	if !ok {
-		return
-	}
-	dm, err := store.DNSDomainByID(r.Context(), s.DB, id)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	rec, err := store.DNSRecordByID(r.Context(), s.DB, rid)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if dm == nil || rec == nil || rec.DomainID != id || rec.Type != "A" {
-		http.NotFound(w, r)
-		return
-	}
-	s.recordForm(w, r, 200, dm, rec, "")
+	d := s.pageData(r, dm.Domain+" 的 DNS 记录", "domains")
+	d["Domain"], d["List"], d["Q"], d["Page"], d["Pages"] = dm, list, q, page, (total+size-1)/size
+	d["Form"], d["FormErr"], d["Servers"] = f, msg, servers
+	editPageNavigation(d, r, "/admin/domains")
+	formModalData(d, r, post, s.recordsBack(dm.ID), open, rec.ID)
+	s.render(w, "dns_records", status, d)
 }
 
 func (s *Server) recordSave(w http.ResponseWriter, r *http.Request) {
@@ -383,11 +371,11 @@ func (s *Server) recordSave(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := store.SaveDNSRecord(r.Context(), s.DB, rec); err != nil {
 		if msg, ok := s.saveErr(w, r, err); ok {
-			s.recordForm(w, r, 422, dm, rec, msg)
+			s.recordPage(w, modalListRequest(r, s.recordsBack(id)), r, http.StatusUnprocessableEntity, dm, rec, msg, true)
 		}
 		return
 	}
-	redirectEdit(w, r, s.recordsBack(id), "msg", "记录已保存")
+	redirectModalSaved(w, r, s.recordsBack(id), "记录已保存")
 }
 
 func (s *Server) recordDelete(w http.ResponseWriter, r *http.Request) {
