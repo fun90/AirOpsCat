@@ -174,7 +174,7 @@ if (pane && dialog) {
                 target.add(new Option(c.dataset.name, c.dataset.placement));
             });
             error.textContent = domains && target.options.length === 1 ? '没有可承接的部署过的部署位，请先部署其他部署位' : '';
-            modal.show();
+            modal.show(remove);
             return;
         }
         const undo = e.target.closest('[data-del-undo]');

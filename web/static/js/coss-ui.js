@@ -22,6 +22,37 @@ function store(el, Ctor, create) {
 function unstore(el, Ctor) { instances.get(el)?.delete(ctorKey(Ctor)); }
 
 const EASE_CONTINUITY = 'cubic-bezier(0.32, 0.72, 0, 1)';
+// 与 CSS cubic-bezier 等价的数值求解，用于逐帧生成需要多条曲线配合的关键帧。
+function cubicBezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = t => ((ax * t + bx) * t + cx) * t;
+  const sy = t => ((ay * t + by) * t + cy) * t;
+  const dx = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const err = sx(t) - x;
+      if (Math.abs(err) < 1e-6) return sy(t);
+      const d = dx(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= err / d;
+    }
+    let lo = 0, hi = 1;
+    t = x;
+    for (let i = 0; i < 30; i++) {
+      const v = sx(t);
+      if (Math.abs(v - x) < 1e-6) break;
+      if (v < x) lo = t; else hi = t;
+      t = (lo + hi) / 2;
+    }
+    return sy(t);
+  };
+}
+const easeContinuity = cubicBezier(0.32, 0.72, 0, 1);
+const clamp01 = v => Math.max(0, Math.min(1, v));
 if (!cossState.inputBound) {
   cossState.inputBound = true;
   document.addEventListener('keydown', e => {
@@ -55,7 +86,31 @@ function captureFrame(el) {
   const cs = getComputedStyle(el);
   const tr = cs.transform && cs.transform !== 'none' ? cs.transform : 'translate(0px, 0px) scale(1)';
   const op = Number(cs.opacity);
-  return { transform: tr, opacity: Number.isFinite(op) ? op : 1 };
+  return { transform: tr, opacity: Number.isFinite(op) ? op : 1, clipPath: cs.clipPath && cs.clipPath !== 'none' ? cs.clipPath : null };
+}
+// 浮层裁剪窗：末帧向外留出阴影余量，交还静止态（无裁剪）时像素一致。
+const PANEL_SHADOW_ROOM = 56;
+function restClip(el) {
+  const r = getComputedStyle(el).borderTopLeftRadius || '0px';
+  return `inset(-${PANEL_SHADOW_ROOM}px round ${r})`;
+}
+// 起始窗：贴着触发控件所在的边角，大小取控件本身（不超过面板）。
+function seedClip(el, anchor, { originY = 'top', originX = 'left' } = {}) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const a = anchor?.getBoundingClientRect?.();
+  const aw = Math.min(w, Math.max(24, a?.width || w * 0.3));
+  const ah = Math.min(h, Math.max(16, (a?.height || 32) * 0.75));
+  let left;
+  if (originX === 'right') left = w - aw;
+  else if (originX === 'left') left = 0;
+  else {
+    const er = el.getBoundingClientRect();
+    const cx = a ? a.left + a.width / 2 - er.left : w / 2;
+    left = Math.max(0, Math.min(w - aw, cx - aw / 2));
+  }
+  const top = originY === 'bottom' ? h - ah : 0;
+  const r = anchor ? (parseFloat(getComputedStyle(anchor).borderTopLeftRadius) || 6) : 6;
+  return `inset(${top.toFixed(1)}px ${(w - left - aw).toFixed(1)}px ${(h - top - ah).toFixed(1)}px ${left.toFixed(1)}px round ${Math.min(r, ah / 2).toFixed(1)}px)`;
 }
 function offsetInContainer(child, container) {
   let top = 0;
@@ -135,6 +190,52 @@ function sameRect(a, b) {
     Math.abs(a.height - b.height) < 1);
 }
 
+// 胶囊关键帧：前缘与后缘各走一条快起慢收曲线，前缘先到、后缘跟进；伸展最长时横向压缩 15%。
+// 逐帧采样后以 linear 播放，避免分段关键帧的速度突变；每帧反算椭圆圆角，抵消非等比缩放对圆角的压扁。
+function pillFrames(prev, to, radii, finalRadius, dur) {
+  const horizontal = Math.abs((to.left + to.width / 2) - (prev.left + prev.width / 2)) >= Math.abs((to.top + to.height / 2) - (prev.top + prev.height / 2));
+  // a 为运动轴，b 为压缩轴
+  const axis = horizontal
+    ? { a0: prev.left, a1: prev.left + prev.width, t0: to.left, t1: to.left + to.width, b0: prev.top, bs: prev.height, u0: to.top, us: to.height }
+    : { a0: prev.top, a1: prev.top + prev.height, t0: to.top, t1: to.top + to.height, b0: prev.left, bs: prev.width, u0: to.left, us: to.width };
+  const forward = (axis.t0 + axis.t1) >= (axis.a0 + axis.a1);
+  const lead = p => easeContinuity(clamp01(p / 0.8));
+  const trail = p => easeContinuity(clamp01((p - 0.12) / 0.88));
+  const travel = Math.abs((axis.t0 + axis.t1) - (axis.a0 + axis.a1)) / 2;
+  const n = Math.max(12, Math.ceil(dur / 16));
+  let maxGap = 0;
+  for (let i = 0; i <= n; i++) maxGap = Math.max(maxGap, lead(i / n) - trail(i / n));
+  const squeeze = travel >= 4 && maxGap > 0 ? 0.15 : 0;
+  const frames = [];
+  for (let i = 0; i <= n; i++) {
+    const p = i / n;
+    const fl = lead(p), ft = trail(p);
+    const e0 = forward ? ft : fl; // 起始边
+    const e1 = forward ? fl : ft; // 终止边
+    const s = axis.a0 + (axis.t0 - axis.a0) * e0;
+    const e = axis.a1 + (axis.t1 - axis.a1) * e1;
+    const mid = easeContinuity(p);
+    const k = squeeze ? 1 - squeeze * ((fl - ft) / maxGap) : 1;
+    const cross = (axis.bs + (axis.us - axis.bs) * mid) * k;
+    const center = (axis.b0 + axis.bs / 2) + ((axis.u0 + axis.us / 2) - (axis.b0 + axis.bs / 2)) * mid;
+    const len = Math.max(1, e - s);
+    const x = horizontal ? s : center - cross / 2;
+    const y = horizontal ? center - cross / 2 : s;
+    const w = horizontal ? len : cross;
+    const h = horizontal ? cross : len;
+    const sx = w / to.width, sy = h / to.height;
+    const rs = radii.map(r => Math.min(r, w / 2, h / 2));
+    frames.push({
+      transform: `translate3d(${(x - to.left).toFixed(2)}px, ${(y - to.top).toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`,
+      borderRadius: `${rs.map(r => (r / sx).toFixed(2) + 'px').join(' ')} / ${rs.map(r => (r / sy).toFixed(2) + 'px').join(' ')}`,
+      offset: p
+    });
+  }
+  frames[n].transform = 'translate3d(0px, 0px, 0) scale(1, 1)';
+  frames[n].borderRadius = finalRadius;
+  return frames;
+}
+
 function syncPill(container, target, { animate = true, fromRect = null } = {}) {
   if (!container || !container.isConnected) return;
   let state = pillState.get(container);
@@ -188,11 +289,12 @@ function syncPill(container, target, { animate = true, fromRect = null } = {}) {
   }
 
   const p = state.pill;
-  p.style.left = `${Math.round(to.left)}px`;
-  p.style.top = `${Math.round(to.top)}px`;
-  p.style.width = `${Math.round(to.width)}px`;
-  p.style.height = `${Math.round(to.height)}px`;
-  p.style.borderRadius = getComputedStyle(target).borderRadius;
+  p.style.left = `${to.left}px`;
+  p.style.top = `${to.top}px`;
+  p.style.width = `${to.width}px`;
+  p.style.height = `${to.height}px`;
+  const tcs = getComputedStyle(target);
+  p.style.borderRadius = tcs.borderRadius;
   p.style.opacity = '1';
 
   const changed = prev && !sameRect(prev, to);
@@ -206,54 +308,9 @@ function syncPill(container, target, { animate = true, fromRect = null } = {}) {
     return;
   }
 
-  const dx = prev.left - to.left;
-  const dy = prev.top - to.top;
-  const sx = prev.width / to.width;
-  const sy = prev.height / to.height;
-
-  let midLeft, midTop, midWidth, midHeight;
-  if (Math.abs(to.left - prev.left) >= Math.abs(to.top - prev.top)) {
-    const pR = prev.left + prev.width;
-    const tR = to.left + to.width;
-    if (to.left > prev.left || (to.left === prev.left && to.width >= prev.width)) {
-      const mR = pR + (tR - pR) * 0.92;
-      midLeft = prev.left + (to.left - prev.left) * 0.32;
-      midWidth = Math.max(8, mR - midLeft);
-    } else {
-      midLeft = prev.left + (to.left - prev.left) * 0.92;
-      const mR = pR + (tR - pR) * 0.32;
-      midWidth = Math.max(8, mR - midLeft);
-    }
-    const baseH = prev.height + (to.height - prev.height) * 0.42;
-    midHeight = Math.max(8, baseH * 0.85);
-    const baseCy = (prev.top + prev.height / 2) + ((to.top + to.height / 2) - (prev.top + prev.height / 2)) * 0.42;
-    midTop = baseCy - midHeight / 2;
-  } else {
-    const pB = prev.top + prev.height;
-    const tB = to.top + to.height;
-    if (to.top >= prev.top) {
-      const mB = pB + (tB - pB) * 0.92;
-      midTop = prev.top + (to.top - prev.top) * 0.32;
-      midHeight = Math.max(8, mB - midTop);
-    } else {
-      midTop = prev.top + (to.top - prev.top) * 0.92;
-      const mB = pB + (tB - pB) * 0.32;
-      midHeight = Math.max(8, mB - midTop);
-    }
-    const baseW = prev.width + (to.width - prev.width) * 0.42;
-    midWidth = Math.max(8, baseW * 0.85);
-    const baseCx = (prev.left + prev.width / 2) + ((to.left + to.width / 2) - (prev.left + prev.width / 2)) * 0.42;
-    midLeft = baseCx - midWidth / 2;
-  }
-
-  const anim = p.animate(
-    [
-      { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`, offset: 0 },
-      { transform: `translate3d(${midLeft - to.left}px, ${midTop - to.top}px, 0) scale(${midWidth / to.width}, ${midHeight / to.height})`, offset: 0.42 },
-      { transform: 'translate3d(0px, 0px, 0) scale(1, 1)', offset: 1 }
-    ],
-    { duration: pillDuration(), easing: EASE_CONTINUITY }
-  );
+  const dur = pillDuration();
+  const radii = [tcs.borderTopLeftRadius, tcs.borderTopRightRadius, tcs.borderBottomRightRadius, tcs.borderBottomLeftRadius].map(v => parseFloat(v) || 0);
+  const anim = p.animate(pillFrames(prev, to, radii, tcs.borderRadius, dur), { duration: dur, easing: 'linear' });
   state.anim = anim;
   anim.onfinish = () => { if (state.anim === anim) state.anim = null; };
 }
@@ -393,48 +450,50 @@ function originFromMenu(menu) {
   return { originY, originX };
 }
 
-function animatePanelIn(el, { originY = 'top', originX = 'left', fromFrame = null } = {}) {
+// 面板自控件边角展开：裁剪窗从控件大小长到整块面板，面板本身不缩放，文字不变形。
+// 透明度单独走一条短动画，避免和位移共用分段关键帧造成速度突变。
+function animatePanelIn(el, { originY = 'top', originX = 'left', fromFrame = null, anchor = null } = {}) {
   if (typeof el.animate !== 'function') return null;
   const dur = panelDuration();
   if (prefersReducedMotion()) {
     const startOp = fromFrame ? fromFrame.opacity : 0;
-    return el.animate(
-      [{ opacity: startOp }, { opacity: 1 }],
-      { duration: 150, easing: 'ease', fill: 'none' }
-    );
+    return el.animate([{ opacity: startOp }, { opacity: 1 }], { duration: 150, easing: 'ease', fill: 'none' });
   }
-  const tx = originX === 'right' ? 6 : originX === 'left' ? -6 : 0;
-  const ty = originY === 'bottom' ? 6 : -6;
-  const start = fromFrame || { transform: `translate(${tx}px, ${ty}px) scale(0.88)`, opacity: 0 };
-  const midOp = Math.max(start.opacity, 1);
+  const ty = originY === 'bottom' ? 4 : -4;
+  const start = {
+    clipPath: fromFrame?.clipPath || seedClip(el, anchor, { originY, originX }),
+    transform: fromFrame ? fromFrame.transform : `translate3d(0px, ${ty}px, 0)`
+  };
+  const startOp = fromFrame ? fromFrame.opacity : 0;
+  if (startOp < 1) {
+    el.animate([{ opacity: startOp }, { opacity: 1 }], { duration: Math.round(dur * 0.22), easing: 'ease-out', fill: 'none' });
+  }
   return el.animate(
-    [
-      { transform: start.transform, opacity: start.opacity, offset: 0 },
-      { transform: 'translate(0px, 0px) scale(1)', opacity: midOp, offset: 0.35 },
-      { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 1 }
-    ],
+    [start, { clipPath: restClip(el), transform: 'translate3d(0px, 0px, 0)' }],
     { duration: dur, easing: EASE_CONTINUITY, fill: 'none' }
   );
 }
 
-function animatePanelOut(el, { originY = 'top', originX = 'left', fromFrame = null } = {}) {
+// 收起：原路缩回控件边角，末段淡出。
+function animatePanelOut(el, { originY = 'top', originX = 'left', fromFrame = null, anchor = null } = {}) {
   if (typeof el.animate !== 'function') return null;
   const dur = Math.round(panelDuration() * 0.78);
   if (prefersReducedMotion()) {
     const startOp = fromFrame ? fromFrame.opacity : 1;
-    return el.animate(
-      [{ opacity: startOp }, { opacity: 0 }],
-      { duration: 150, easing: 'ease', fill: 'forwards' }
-    );
+    return el.animate([{ opacity: startOp }, { opacity: 0 }], { duration: 150, easing: 'ease', fill: 'forwards' });
   }
-  const tx = originX === 'right' ? 6 : originX === 'left' ? -6 : 0;
-  const ty = originY === 'bottom' ? 6 : -6;
-  const start = fromFrame || { transform: 'translate(0px, 0px) scale(1)', opacity: 1 };
+  const ty = originY === 'bottom' ? 4 : -4;
+  const from = {
+    clipPath: fromFrame?.clipPath || restClip(el),
+    transform: fromFrame ? fromFrame.transform : 'translate3d(0px, 0px, 0)'
+  };
+  const startOp = fromFrame ? fromFrame.opacity : 1;
+  el.animate(
+    [{ opacity: startOp }, { opacity: 0 }],
+    { duration: Math.round(dur * 0.35), delay: Math.round(dur * 0.65), easing: 'ease-in', fill: 'both' }
+  );
   return el.animate(
-    [
-      { transform: start.transform, opacity: start.opacity, offset: 0 },
-      { transform: `translate(${tx}px, ${ty}px) scale(0.88)`, opacity: 0, offset: 1 }
-    ],
+    [from, { clipPath: seedClip(el, anchor, { originY, originX }), transform: `translate3d(0px, ${ty}px, 0)` }],
     { duration: dur, easing: EASE_CONTINUITY, fill: 'forwards' }
   );
 }
@@ -503,17 +562,20 @@ export class Dropdown {
       }
       const { top, height } = offsetInContainer(item, this.menu);
       if (!height) { hl.style.opacity = '0'; return; }
-      hl.style.height = `${Math.round(height)}px`;
-      hl.style.transform = `translate3d(0, ${Math.round(top)}px, 0)`;
+      // 隐藏态首次出现：先无过渡落到条目上再淡入，避免从顶部斜滑过来
+      const hidden = hl.style.opacity !== '1';
+      if (hidden) hl.style.transition = 'opacity 120ms ease';
+      hl.style.height = `${height}px`;
+      hl.style.transform = `translate3d(0, ${top}px, 0)`;
+      if (hidden) { void hl.offsetHeight; hl.style.transition = ''; }
       hl.style.opacity = '1';
     };
 
     if (activeItem) {
-      const prevTrans = hl.style.transition;
       hl.style.transition = 'none';
       moveTo(activeItem);
       void hl.offsetHeight;
-      hl.style.transition = prevTrans;
+      hl.style.transition = '';
     }
 
     const ctrl = new AbortController();
@@ -564,6 +626,7 @@ export class Dropdown {
     const fromFrame = wasClosing ? captureFrame(this.menu) : null;
     this._cancelAnims();
     this.menu.classList.remove('is-closing');
+    this.menu.style.zIndex = '';
     this.menu.classList.add('show');
     this.trigger.setAttribute('aria-expanded', 'true');
 
@@ -595,7 +658,7 @@ export class Dropdown {
     this._setupHighlight(items);
 
     const dur = panelDuration();
-    const anim = animatePanelIn(this.menu, { ...origin, fromFrame });
+    const anim = animatePanelIn(this.menu, { ...origin, fromFrame, anchor: this.trigger });
     this._anim = anim;
     if (anim) {
       anim.onfinish = () => {
@@ -657,13 +720,13 @@ export class Dropdown {
     this._cancelAnims();
     this._clearHighlight();
     this.menu.classList.add('is-closing');
-    const anim = animatePanelOut(this.menu, { ...this._origin, fromFrame });
+    const anim = animatePanelOut(this.menu, { ...this._origin, fromFrame, anchor: this.trigger });
     this._anim = anim;
     const finish = () => {
       if (this._gen !== gen) return;
       this.menu.classList.remove('is-closing');
       this._clearInlineStyles();
-      anim?.cancel();
+      this.menu.getAnimations().forEach(a => a.cancel());
       this._anim = null;
     };
     if (anim) anim.onfinish = finish;
@@ -774,6 +837,73 @@ function focusModalEntry(modalEl) {
   modalEl.focus({ preventScroll: true });
 }
 
+// 弹窗外框从触发元素长出：外框平移到位，裁剪窗从触发元素尺寸与圆角长到整块面板。
+// 面板始终不透明、不缩放，文字不变形；标题、正文与按钮在展开过半后淡入。
+const MODAL_SHADOW_ROOM = 72;
+function modalParts(content) {
+  return Array.from(content.querySelectorAll(':scope > .modal-header, :scope > .modal-body, :scope > .modal-footer, :scope > form > .modal-header, :scope > form > .modal-body, :scope > form > .modal-footer'));
+}
+function modalRest(content) {
+  return `inset(-${MODAL_SHADOW_ROOM}px round ${getComputedStyle(content).borderTopLeftRadius})`;
+}
+// 把 rect 对应的窗口换算为 content 局部的 transform + clip-path（content 静止矩形为 box）
+function modalWindow(content, box, rect, anchorEl) {
+  const w = Math.min(rect.width, box.width), h = Math.min(rect.height, box.height);
+  const dx = (rect.left + rect.width / 2) - (box.left + box.width / 2);
+  const dy = (rect.top + rect.height / 2) - (box.top + box.height / 2);
+  const ix = (box.width - w) / 2, iy = (box.height - h) / 2;
+  const r = Math.min(anchorEl ? (parseFloat(getComputedStyle(anchorEl).borderTopLeftRadius) || 6) : 6, w / 2, h / 2);
+  return {
+    transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`,
+    clipPath: `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px round ${r.toFixed(1)}px)`
+  };
+}
+function modalFallbackWindow(content) {
+  const w = content.offsetWidth, h = content.offsetHeight;
+  return {
+    transform: 'translate3d(0px, 16px, 0)',
+    clipPath: `inset(${(h * 0.04).toFixed(1)}px ${(w * 0.04).toFixed(1)}px round ${getComputedStyle(content).borderTopLeftRadius})`
+  };
+}
+function animateModalIn(content, { src, anchorEl, liveFrame, liveParts, track }) {
+  const dur = expandDuration();
+  if (prefersReducedMotion()) {
+    return content.animate([{ opacity: liveFrame ? liveFrame.opacity : 0 }, { opacity: 1 }], { duration: 150, easing: 'ease' });
+  }
+  const box = content.getBoundingClientRect();
+  const rest = { transform: 'translate3d(0px, 0px, 0)', clipPath: modalRest(content) };
+  let start;
+  if (liveFrame) start = { transform: liveFrame.transform, clipPath: liveFrame.clipPath || rest.clipPath };
+  else if (src && box.width > 0 && box.height > 0) start = modalWindow(content, box, src, anchorEl);
+  else start = modalFallbackWindow(content);
+  const startOp = liveFrame ? liveFrame.opacity : 0;
+  if (startOp < 1) {
+    track(content.animate([{ opacity: startOp }, { opacity: 1 }], { duration: Math.round(dur * (src || liveFrame ? 0.16 : 0.3)), easing: 'ease-out' }));
+  }
+  modalParts(content).forEach((part, i) => {
+    const from = liveParts ? (Number.isFinite(liveParts[i]) ? liveParts[i] : 1) : 0;
+    if (from >= 1) return;
+    const delay = liveParts ? 0 : Math.round(dur * 0.5);
+    track(part.animate([{ opacity: from }, { opacity: 1 }], { duration: Math.round(dur * 0.36), delay, easing: 'ease-out', fill: 'backwards' }));
+  });
+  return content.animate([start, rest], { duration: dur, easing: EASE_CONTINUITY });
+}
+function animateModalOut(content, { dst, anchorEl, fromFrame, partOps, track }) {
+  const dur = Math.round(expandDuration() * 0.78);
+  const from = { transform: fromFrame.transform, clipPath: fromFrame.clipPath || modalRest(content) };
+  const box = content.getBoundingClientRect();
+  const to = dst && box.width > 0 && box.height > 0 ? modalWindow(content, box, dst, anchorEl) : modalFallbackWindow(content);
+  modalParts(content).forEach((part, i) => {
+    const op = Number.isFinite(partOps[i]) ? partOps[i] : 1;
+    track(part.animate([{ opacity: op }, { opacity: 0 }], { duration: Math.round(dur * 0.3), easing: 'ease-out', fill: 'forwards' }));
+  });
+  track(content.animate(
+    [{ opacity: fromFrame.opacity }, { opacity: 0 }],
+    { duration: Math.round(dur * 0.3), delay: Math.round(dur * 0.7), easing: 'ease-in', fill: 'both' }
+  ));
+  return content.animate([from, to], { duration: dur, easing: EASE_CONTINUITY, fill: 'forwards' });
+}
+
 export class Modal {
   constructor(el) {
     this.el = el;
@@ -876,11 +1006,9 @@ export class Modal {
     if (this.el.classList.contains('show')) return;
     const content = this.el.querySelector('.modal-content');
     const wasClosing = this.el.classList.contains('is-closing');
-    let liveFromRect = null;
-    if (wasClosing && content) {
-      const r = content.getBoundingClientRect();
-      if (r.width > 4 && r.height > 4) liveFromRect = r;
-    }
+    // 收起途中重开：从当前帧接管外框与各区块透明度
+    const liveFrame = wasClosing && content ? captureFrame(content) : null;
+    const liveParts = liveFrame ? modalParts(content).map(part => Number(getComputedStyle(part).opacity)) : null;
     const showEvent = new CustomEvent('show.bs.modal', { bubbles: true, cancelable: true });
     showEvent.relatedTarget = relatedTarget;
     if (!this.el.dispatchEvent(showEvent)) return;
@@ -905,47 +1033,9 @@ export class Modal {
     syncBackdrop();
 
     if (content && typeof content.animate === 'function') {
-      const dur = expandDuration();
-      if (prefersReducedMotion()) {
-        this._anim = content.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease' });
-        this._anim.onfinish = () => { if (this._gen === gen) this._anim = null; };
-      } else {
-        const toRect = content.getBoundingClientRect();
-        const src = liveFromRect || fromRect || anchor.openRect;
-        content.style.transformOrigin = 'center center';
-        let startTr = 'translate3d(0px, 18px, 0) scale(0.92)';
-        if (src && toRect.width > 0 && toRect.height > 0) {
-          const dx = (src.left + src.width / 2) - (toRect.left + toRect.width / 2);
-          const dy = (src.top + src.height / 2) - (toRect.top + toRect.height / 2);
-          const sx = clamp(src.width / toRect.width, 0.2, 1.4);
-          const sy = clamp(src.height / toRect.height, 0.2, 1.4);
-          startTr = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-        }
-        const startOp = liveFromRect ? Number(getComputedStyle(content).opacity) || 1 : 0;
-        const anim = content.animate(
-          [
-            { transform: startTr, opacity: startOp, offset: 0 },
-            { transform: 'translate3d(0px, 0px, 0) scale(1, 1)', opacity: 1, offset: 0.35 },
-            { transform: 'translate3d(0px, 0px, 0) scale(1, 1)', opacity: 1, offset: 1 }
-          ],
-          { duration: dur, easing: EASE_CONTINUITY }
-        );
-        this._anim = anim;
-        anim.onfinish = () => {
-          if (this._gen !== gen) return;
-          this._anim = null;
-          content.style.transformOrigin = '';
-        };
-        if (!liveFromRect) {
-          const delay = Math.round(dur * 0.45);
-          content.querySelectorAll('.modal-body, .modal-footer').forEach(part => {
-            this._childAnims.push(part.animate(
-              [{ opacity: 0 }, { opacity: 1 }],
-              { duration: 160, delay, easing: 'ease-out', fill: 'backwards' }
-            ));
-          });
-        }
-      }
+      const anim = animateModalIn(content, { src: fromRect || anchor.openRect, anchorEl: rectVisible(relatedTarget) ? relatedTarget : anchor.closeAnchor, liveFrame, liveParts, track: a => this._childAnims.push(a) });
+      this._anim = anim;
+      if (anim) anim.onfinish = () => { if (this._gen === gen) this._anim = null; };
     }
 
     focusModalEntry(this.el);
@@ -989,11 +1079,10 @@ export class Modal {
       return;
     }
 
-    const fromTr = fromDrag
-      ? `translate3d(0px, ${fromDrag.dy.toFixed(1)}px, 0) scale(${fromDrag.scale.toFixed(4)})`
-      : captureFrame(content).transform;
-    const fromOp = Number(getComputedStyle(content).opacity);
-    const curRect = content.getBoundingClientRect();
+    const fromFrame = fromDrag
+      ? { transform: `translate3d(0px, ${fromDrag.dy.toFixed(1)}px, 0) scale(${fromDrag.scale.toFixed(4)})`, opacity: 1, clipPath: null }
+      : captureFrame(content);
+    const partOps = modalParts(content).map(part => Number(getComputedStyle(part).opacity));
     content.style.transform = '';
     this._cancelAnims();
     this.el.classList.add('is-closing');
@@ -1002,7 +1091,7 @@ export class Modal {
     let anim;
     if (prefersReducedMotion()) {
       anim = content.animate(
-        [{ opacity: Number.isFinite(fromOp) ? fromOp : 1 }, { opacity: 0 }],
+        [{ opacity: fromFrame.opacity }, { opacity: 0 }],
         { duration: 150, easing: 'ease', fill: 'forwards' }
       );
     } else if (fromDrag) {
@@ -1012,33 +1101,13 @@ export class Modal {
       content.style.transformOrigin = 'center center';
       anim = content.animate(
         [
-          { transform: fromTr, opacity: 1 },
+          { transform: fromFrame.transform, opacity: 1 },
           { transform: `translate3d(0px, ${endY.toFixed(1)}px, 0) scale(0.82)`, opacity: 0 }
         ],
         { duration: dur, easing: EASE_CONTINUITY, fill: 'forwards' }
       );
     } else {
-      const dst = rectVisible(this._closeAnchor);
-      content.style.transformOrigin = 'center center';
-      let endTr = 'translate3d(0px, 14px, 0) scale(0.92)';
-      if (dst && curRect.width > 0 && curRect.height > 0) {
-        const restRect = content.getBoundingClientRect();
-        if (restRect.width > 0 && restRect.height > 0) {
-          const dx = (dst.left + dst.width / 2) - (restRect.left + restRect.width / 2);
-          const dy = (dst.top + dst.height / 2) - (restRect.top + restRect.height / 2);
-          const sx = clamp(dst.width / restRect.width, 0.2, 1.4);
-          const sy = clamp(dst.height / restRect.height, 0.2, 1.4);
-          endTr = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-        }
-      }
-      const dur = Math.round(expandDuration() * 0.78);
-      anim = content.animate(
-        [
-          { transform: fromTr, opacity: Number.isFinite(fromOp) ? fromOp : 1 },
-          { transform: endTr, opacity: 0 }
-        ],
-        { duration: dur, easing: EASE_CONTINUITY, fill: 'forwards' }
-      );
+      anim = animateModalOut(content, { dst: rectVisible(this._closeAnchor), anchorEl: this._closeAnchor, fromFrame, partOps, track: a => this._childAnims.push(a) });
     }
     this._anim = anim;
     anim.onfinish = finalize;
@@ -1241,7 +1310,7 @@ export class Popover {
       this.trigger.setAttribute('aria-describedby', id);
     } else if (this.tip.classList.contains('is-closing')) {
       fromFrame = captureFrame(this.tip);
-      this._anim?.cancel();
+      this.tip.getAnimations().forEach(a => a.cancel());
       this._anim = null;
       this.tip.classList.remove('is-closing');
       this.trigger.setAttribute('aria-describedby', this.tip.id);
@@ -1249,7 +1318,7 @@ export class Popover {
     const origin = placeFloating(this.tip, this.trigger, { gap: 8 });
     this._origin = origin;
     if (isNew || fromFrame) {
-      const anim = animatePanelIn(this.tip, { ...origin, fromFrame });
+      const anim = animatePanelIn(this.tip, { ...origin, fromFrame, anchor: this.trigger });
       this._anim = anim;
       if (anim) {
         anim.onfinish = () => {
@@ -1295,9 +1364,9 @@ export class Popover {
       return;
     }
     const fromFrame = captureFrame(tip);
-    this._anim?.cancel();
+    tip.getAnimations().forEach(a => a.cancel());
     tip.classList.add('is-closing');
-    const anim = animatePanelOut(tip, { ...this._origin, fromFrame });
+    const anim = animatePanelOut(tip, { ...this._origin, fromFrame, anchor: this.trigger });
     this._anim = anim;
     const finish = () => {
       if (this._gen !== gen) return;
@@ -1360,7 +1429,10 @@ if (!cossState.delegated) {
     if (modalTrigger) {
       event.preventDefault();
       const { openRect } = resolveModalAnchor(modalTrigger);
+      // 菜单项长成弹窗：收起中的菜单降到遮罩之下，展开中的弹窗始终在上层
+      const hostMenu = modalTrigger.closest('.dropdown-menu');
       closeDropdowns();
+      if (hostMenu?.classList.contains('is-closing')) hostMenu.style.zIndex = '1045';
       const target = targetOf(modalTrigger);
       if (target) Modal.getOrCreateInstance(target).show(modalTrigger, { fromRect: openRect });
       return;

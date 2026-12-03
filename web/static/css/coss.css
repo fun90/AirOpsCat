@@ -1368,18 +1368,40 @@ details > summary.btn::-webkit-details-marker { display: none; }
     from { opacity: 0; }
     to { opacity: 1; }
 }
-@keyframes coss-pop-in {
-    from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 1; transform: scale(1); }
-}
-@keyframes coss-modal-in {
-    from { opacity: 0; transform: translateY(8px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-}
 @keyframes coss-bar-in {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* 页面连续过渡（View Transitions，由 nav-progress.js 启动） */
+::view-transition-group(*) {
+    animation-duration: var(--vt-dur, 340ms);
+    animation-timing-function: var(--coss-ease-continuity);
+}
+/* 行标题与详情标题：两端快照撑满同一过渡框，文字直接缩放 */
+::view-transition-old(vt-title),
+::view-transition-new(vt-title) {
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+}
+/* 不同页面：旧内容前 30% 淡出，新内容自 45% 起淡入 */
+html:not(.vt-same):not(.vt-reduced)::view-transition-old(root) {
+    animation: coss-vt-out calc(var(--vt-dur, 340ms) * 0.3) ease-out both;
+}
+html:not(.vt-same):not(.vt-reduced)::view-transition-new(root) {
+    animation: coss-vt-in calc(var(--vt-dur, 340ms) * 0.55) ease-out calc(var(--vt-dur, 340ms) * 0.45) both;
+}
+/* 同页重排：同一行沿 ease-in-out 移到新位置，只在一端存在的行淡出或淡入 */
+html.vt-same::view-transition-group(*.vt-row) { animation-timing-function: ease-in-out; }
+html.vt-same::view-transition-old(*.vt-row):only-child {
+    animation: coss-vt-out calc(var(--vt-dur, 300ms) * 0.3) ease-out both;
+}
+html.vt-same::view-transition-new(*.vt-row):only-child {
+    animation: coss-vt-in calc(var(--vt-dur, 300ms) * 0.5) ease-out calc(var(--vt-dur, 300ms) * 0.5) both;
+}
+@keyframes coss-vt-out { to { opacity: 0; } }
+@keyframes coss-vt-in { from { opacity: 0; } }
 
 @media (pointer: coarse) {
     .btn-close::after { content: ""; position: absolute; inset: -0.375rem; }
