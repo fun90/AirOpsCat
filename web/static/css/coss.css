@@ -342,7 +342,8 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     border-radius: 9999px;
     transition: width 0.5s var(--coss-ease-out);
 }
-.progress-bar-indeterminate {
+/* 轨道透明，只显示移动段；提高优先级以压过后声明的 .bg-primary !important */
+.progress-bar.progress-bar-indeterminate {
     position: relative;
     width: 100%;
     background-color: transparent !important;
