@@ -1296,7 +1296,8 @@
     .filter-more.collapse { display: block; }
     .filter-more { flex: 0 1 auto; }
     .filter-fields > .form-select { flex: 0 1 auto; max-width: 14rem; }
-    .filter-fields > .coss-daterange { flex: 0 1 17rem; }
+    /* 用 width 而非 flex-basis：容器按子项 max-content 定宽，basis 不计入会导致换行 */
+.filter-fields > .coss-daterange { flex: 0 1 auto; width: 17rem; }
 }
 
 /* 列表行操作：右对齐，平铺按钮与「更多」同一行 */
