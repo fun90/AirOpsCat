@@ -2,11 +2,11 @@
 {{define "content"}}
 {{with .Form}}
 {{if .ID}}
-<div class="card mb-3">
+<div class="card band mb-3">
     <div class="card-body srv-hero-head">
         <div class="srv-hero-meta">
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <h3 class="srv-hero-title text-break">{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}</h3>
+                <h2 class="srv-hero-title text-break">{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}</h2>
                 {{if eq .ServerType "1"}}<span class="badge bg-purple-lt">落地</span>{{else}}<span class="badge bg-blue-lt">代理</span>{{end}}
                 {{if .Region}}<span class="badge bg-secondary-lt">{{.Region}}</span>{{end}}
                 {{if .Disabled}}<span class="badge bg-secondary-lt">已禁用</span>{{end}}
@@ -17,7 +17,7 @@
             <div class="d-flex flex-wrap align-items-center gap-1 mt-1 small text-secondary">
                 <span class="font-monospace text-break">{{.IP}}</span>
                 <button type="button" class="btn btn-sm btn-ghost-secondary p-0" data-copy="{{.IP}}" title="复制 IP" aria-label="复制 IP"><svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg></button>
-                {{if .Supplier}}<span class="ms-1">·</span>{{if and .SupplierURL (not $.Errors.supplier_url)}}<a href="{{.SupplierURL}}" target="_blank" rel="noopener noreferrer" class="text-secondary text-break">{{.Supplier}}</a>{{else}}<span class="text-break">{{.Supplier}}</span>{{end}}{{end}}
+                {{if .Supplier}}{{if and .SupplierURL (not $.Errors.supplier_url)}}<a href="{{.SupplierURL}}" target="_blank" rel="noopener noreferrer" class="text-secondary text-break">{{.Supplier}}</a>{{else}}<span class="text-break">{{.Supplier}}</span>{{end}}{{end}}
             </div>
             {{end}}
         </div>
@@ -196,7 +196,7 @@
     <aside class="srv-side">
         <div class="card">
             <div class="card-header">
-                <h3 class="card-title">部署位{{if $.Placements}}<span class="badge bg-secondary-lt ms-2">{{len $.Placements}}</span>{{end}}</h3>
+                <h2 class="card-title">部署位{{if $.Placements}}<span class="badge bg-secondary-lt ms-2">{{len $.Placements}}</span>{{end}}</h2>
                 {{if $.Placements}}<form class="ms-auto" method="post" action="/admin/servers/{{$.Form.ID}}/deploy" data-confirm="将按当前配置整机重新部署并重启 sing-box，确定？"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-primary text-nowrap"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#rocket"></use></svg>部署本服务器</button></form>{{end}}
             </div>
             <div class="list-group list-group-flush">
@@ -209,7 +209,7 @@
                             {{if .Failover}}<span class="badge bg-orange-lt">已切走</span>{{end}}
                         </div>
                         <div class="srv-item-meta mt-1">
-                            <span class="text-secondary small text-break">优先级 {{.Priority}} · {{or .AccessHost "使用服务器 IP"}}</span>
+                            <span class="text-secondary small text-break">优先级 {{.Priority}}，{{or .AccessHost "使用服务器 IP"}}</span>
                             {{with .Here}}<div class="dropdown"><button type="button" class="badge bg-blue-lt border-0 cursor-pointer" data-bs-toggle="dropdown" aria-expanded="false">当前指向 {{len .}} 个域名</button><div class="dropdown-menu p-2"><div class="d-flex flex-wrap gap-1 menu-narrow">{{range .}}<span class="badge bg-blue-lt text-wrap text-break">{{.}}</span>{{end}}</div></div></div>{{end}}
                             {{range .Elsewhere}}<span class="badge bg-secondary-lt text-wrap text-break">指向 {{.}}</span>{{end}}
                         </div>
@@ -227,7 +227,7 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><h3 class="card-title">迁移与报废</h3></div>
+            <div class="card-header"><h2 class="card-title">迁移与报废</h2></div>
             <div class="list-group list-group-flush">
                 {{range $.MigrationTargets}}
                 <div class="list-group-item srv-item srv-item-row">
@@ -265,7 +265,7 @@
 
         {{if $.BlockedPorts}}
         <div class="card">
-            <div class="card-header"><h3 class="card-title">封禁端口<span class="badge bg-red-lt ms-2">{{len $.BlockedPorts}}</span></h3></div>
+            <div class="card-header"><h2 class="card-title">封禁端口<span class="badge bg-red-lt ms-2">{{len $.BlockedPorts}}</span></h2></div>
             <div class="list-group list-group-flush">
                 {{range $.BlockedPorts}}
                 <div class="list-group-item d-flex align-items-center gap-2"><span class="me-auto font-monospace">{{.}}</span><form method="post" action="/admin/servers/{{$.Form.ID}}/unblock-port" data-confirm="解除端口 {{.}} 的防刷封禁？下次部署会清除远端防火墙规则。" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-sm btn-outline-danger text-nowrap" name="port" value="{{.}}">解除封禁</button></form></div>
@@ -281,7 +281,7 @@
 <div class="modal fade" id="calibrate-modal" tabindex="-1" aria-labelledby="calibrate-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form method="post" class="modal-content">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="from" value="edit">
-<div class="modal-header"><h5 class="modal-title" id="calibrate-title">校准本期流量</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+<div class="modal-header"><h2 class="modal-title" id="calibrate-title">校准本期流量</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
 <div class="modal-body"><div class="fw-bold text-break mb-3" data-calibrate-name></div>
 <label class="form-label required" for="calibrate-used">服务商面板显示的本期已用流量</label>
 <div class="input-group"><input type="number" class="form-control" id="calibrate-used" name="used" min="0" step="0.01" inputmode="decimal" required><span class="input-group-text" data-calibrate-unit></span></div>

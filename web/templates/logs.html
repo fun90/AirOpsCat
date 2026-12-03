@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="card">
+<div class="card sheet">
  <div class="card-header"><form method="get" class="row g-2 w-100" onchange="this.requestSubmit()">
   <div class="col-12 col-md d-flex gap-2">
     <input class="form-control" type="search" name="q" value="{{.Q}}" placeholder="消息或资源名称" aria-label="搜索日志">
@@ -15,7 +15,7 @@
   <thead><tr><th class="d-none d-md-table-cell">时间</th><th class="d-none d-md-table-cell">分类</th><th class="d-none d-md-table-cell">级别</th><th class="d-none d-md-table-cell">资源</th><th>消息</th><th class="d-none d-md-table-cell"></th></tr></thead>
   <tbody>{{range .List}}<tr>
    <td class="text-nowrap small d-none d-md-table-cell">{{.Created}}</td><td class="d-none d-md-table-cell"><span class="badge bg-secondary-lt">{{.Category}}</span></td><td class="d-none d-md-table-cell"><span class="badge {{if eq .Level "ERROR"}}bg-danger-lt{{else if eq .Level "WARN"}}bg-warning-lt{{else}}bg-info-lt{{end}}">{{.Level}}</span></td>
-   <td class="d-none d-md-table-cell">{{if .ResourceName}}{{.ResourceName}}{{else}}—{{end}}</td>
+   <td class="d-none d-md-table-cell">{{if .ResourceName}}{{.ResourceName}}{{else}}无{{end}}</td>
    <td class="log-message">
     <div class="d-md-none d-flex align-items-center gap-2 mb-1">
       <span class="badge {{if eq .Level "ERROR"}}bg-danger-lt{{else if eq .Level "WARN"}}bg-warning-lt{{else}}bg-info-lt{{end}}">{{.Level}}</span>

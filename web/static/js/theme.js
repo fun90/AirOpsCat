@@ -13,7 +13,7 @@
   }
   function syncThemeColor(theme) {
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) { meta.setAttribute('content', theme === 'dark' ? '#09090b' : '#ffffff'); }
+    if (meta) { meta.setAttribute('content', theme === 'dark' ? '#070b13' : '#f6f3ee'); }
   }
   function apply(theme) {
     document.documentElement.setAttribute('data-bs-theme', theme);

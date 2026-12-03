@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="card"><div class="table-responsive"><table class="table table-vcenter card-table">
+<div class="card sheet"><div class="table-responsive"><table class="table table-vcenter card-table">
 <thead><tr><th>名称</th><th class="d-none d-md-table-cell">类型</th><th class="d-none d-md-table-cell">到期日</th><th class="d-none d-md-table-cell">价格（元）</th><th class="w-1">续费</th></tr></thead>
 <tbody>{{range .List}}<tr>
 <td class="text-break">
@@ -20,7 +20,7 @@
 </tr>{{else}}<tr><td colspan="5" class="text-center text-secondary py-4">暂无服务器或域名</td></tr>{{end}}</tbody></table></div></div>
 <div class="modal fade" id="renew-modal" tabindex="-1" aria-labelledby="renew-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form method="post" action="/admin/renewals" class="modal-content">
 <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="table"><input type="hidden" name="id">
-<div class="modal-header"><h5 class="modal-title" id="renew-title">续费</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+<div class="modal-header"><h2 class="modal-title" id="renew-title">续费</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
 <div class="modal-body"><div class="row g-3">
 <div class="col-12"><div class="fw-bold text-break" data-renew-name></div><div class="text-secondary small">当前到期日：<span data-renew-old></span></div></div>
 <div class="col-6"><label class="form-label" for="renew-months">续费时长</label><select class="form-select" id="renew-months"><option value="1">1 个月</option><option value="3">3 个月</option><option value="6">6 个月</option><option value="12" selected>12 个月</option><option value="">自定义</option></select></div>

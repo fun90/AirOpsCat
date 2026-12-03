@@ -12,7 +12,7 @@
     </form>
 </div>
 {{end}}
-<section class="card mb-3 acct-summary-card" aria-label="账户概览">
+<section class="card band mb-3 acct-summary-card" aria-label="账户概览">
     <div class="acct-summary-head">
         <div class="acct-identity">
             <div class="acct-identity-title-row">
@@ -27,7 +27,6 @@
                     <svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#copy"></use></svg>
                 </button>
                 {{end}}
-                <span class="acct-meta-sep" aria-hidden="true">·</span>
                 <span>{{if eq .PeriodType "YEARLY"}}年度周期{{else}}月度周期{{end}}</span>
             </div>
         </div>
@@ -64,7 +63,7 @@
             <div class="acct-metric">
                 <div class="acct-metric-label"><span class="status-dot {{if $on}}status-green status-dot-animated{{else}}status-secondary{{end}}" role="img" aria-label="{{if $on}}在线{{else}}离线{{end}}"></span><span>在线状态</span></div>
                 <div class="acct-metric-value {{if $on}}text-green{{end}}" data-online-summary>{{$.OnlineText}}</div>
-                {{if not $on}}{{with $.LastSeen}}<div class="acct-metric-sub text-truncate"{{with $.LastSeenAt}} title="{{.}}"{{end}}>{{.}}{{with $.LastSeenNode}} · {{.}}{{end}}</div>{{end}}{{end}}
+                {{if not $on}}{{with $.LastSeen}}<div class="acct-metric-sub text-truncate"{{with $.LastSeenAt}} title="{{.}}"{{end}}>{{.}}{{with $.LastSeenNode}}，{{.}}{{end}}</div>{{end}}{{end}}
             </div>
             <div class="acct-metric">
                 <div class="acct-metric-label">到期时间</div>
@@ -118,7 +117,7 @@
                             <label class="form-label{{if .ID}} required{{end}}" for="user_id">所属用户</label>
                             <select name="user_id" id="user_id" class="form-select" data-search{{if .ID}} required{{end}}>
                                 <option value="">请选择用户</option>
-                                {{range $.Users}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $.Form.UserID}} selected{{end}}>{{.Email}}{{if .NickName}} · {{.NickName}}{{end}}</option>{{end}}
+                                {{range $.Users}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $.Form.UserID}} selected{{end}}>{{.Email}}{{if .NickName}}（{{.NickName}}）{{end}}</option>{{end}}
                             </select>
                         </div>
                         {{if not .ID}}
@@ -357,7 +356,7 @@
                                 <span class="text-secondary small">{{.Server}}</span>
                                 <span class="ms-auto text-secondary small acct-tabular">{{.At}}</span>
                             </div>
-                            <div class="small text-secondary mt-1 acct-tabular">连接 {{.Conns}}{{if .IPs}} · 客户端 {{.IPs}}{{end}}</div>
+                            <div class="small text-secondary mt-1 acct-tabular">连接 {{.Conns}}{{if .IPs}}，客户端 {{.IPs}}{{end}}</div>
                         </div>
                         {{end}}
                     </div>
@@ -386,7 +385,7 @@
                             <tr>
                                 <td>
                                     <span class="text-nowrap acct-tabular">{{.PeriodStart.Format "06-01-02"}} 至 {{.PeriodEnd.Format "06-01-02"}}</span>{{if .Current}} <span class="badge bg-blue-lt">当前</span>{{end}}
-                                    <div class="small text-secondary acct-tabular">↑ {{gb .UploadBytes}} · ↓ {{gb .DownloadBytes}}</div>
+                                    <div class="small text-secondary acct-tabular">↑ {{gb .UploadBytes}}，↓ {{gb .DownloadBytes}}</div>
                                 </td>
                                 <td class="text-nowrap acct-tabular">
                                     {{.View.Usage}}
@@ -410,7 +409,7 @@
 
         {{with $.Account}}
         <div class="card acct-danger-card">
-            <div class="card-header"><h3 class="card-title text-danger">危险操作</h3></div>
+            <div class="card-header"><h2 class="card-title text-danger">危险操作</h2></div>
             <div class="card-body acct-danger-actions">
                 <form method="post" action="/admin/accounts/{{.ID}}/auth-code" class="m-0" data-confirm="重置账户「{{accountName .}}」的订阅授权码后，旧订阅链接立即失效，是否继续？" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-outline-danger w-100">重置订阅授权码</button></form>
                 <form method="post" action="/admin/accounts/{{.ID}}/delete" class="m-0" data-confirm="确定删除账户「{{accountName .}}」？流水保留，节点需重新部署。" data-confirm-danger><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="btn btn-danger w-100">删除账户</button></form>

@@ -1,6 +1,6 @@
 {{define "actions"}}<a href="{{navURL "/admin/users/new" .PageURL}}" class="btn btn-primary"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>新增用户</a>{{end}}
 {{define "content"}}
-<div class="card">
+<div class="card sheet">
     <div class="card-header">
         <form method="get" class="d-flex gap-2 w-100" style="max-width: 420px" onchange="this.requestSubmit()">
             <input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="邮箱 / 昵称 / 备注名 / 备注" aria-label="搜索">

@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{{.Title}} - AirOpsCat</title>
-    <script src="/static/js/theme.js?v=3"></script>
+    <script src="/static/js/theme.js?v=4"></script>
     <link rel="icon" href="/static/img/favicon.png">
     <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#fafafa">
+    <meta name="theme-color" content="#f6f3ee">
     <!-- iOS 添加到主屏幕后以独立全屏模式打开 -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -15,8 +15,8 @@
     <meta name="apple-mobile-web-app-title" content="AirOpsCat">
     <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
     <link rel="stylesheet" href="/static/vendor/tom-select.bootstrap5.min.css">
-    <link rel="stylesheet" href="/static/css/coss.css?v=27">
-    <link rel="stylesheet" href="/static/css/app.css?v=coss31">
+    <link rel="stylesheet" href="/static/css/coss.css?v=30">
+    <link rel="stylesheet" href="/static/css/app.css?v=coss33">
 </head>
 {{end}}
 
@@ -108,7 +108,7 @@
         <div class="page-header d-print-none">
             <div class="container-xl">
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <h2 class="page-title">{{.Title}}</h2>
+                    <h1 class="page-title">{{.Title}}</h1>
                     <div class="ms-auto d-flex flex-wrap align-items-center gap-2">{{block "actions" .}}{{end}}</div>
                 </div>
             </div>
@@ -152,7 +152,7 @@
 {{define "accountRenewalReceipt"}}
 <div class="modal fade" id="accountRenewalReceipt" tabindex="-1" aria-labelledby="accountRenewalReceiptTitle" aria-hidden="true">
   <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title" id="accountRenewalReceiptTitle">续期凭证</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+    <div class="modal-header"><h2 class="modal-title" id="accountRenewalReceiptTitle">续期凭证</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
     <div class="modal-body">
       <p class="small text-secondary mb-2" data-receipt-status role="status"></p>
       <img class="receipt-preview" data-receipt-image alt="" hidden>
@@ -167,7 +167,7 @@
 {{end}}
 {{define "batchTagsModal"}}
 <div class="modal fade" id="{{.ID}}" tabindex="-1" aria-labelledby="{{.TitleID}}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" method="post" action="/admin/{{.Kind}}/batch-tags" data-batch-form><input type="hidden" name="csrf" value="{{.CSRF}}">
-  <div class="modal-header"><h5 class="modal-title" id="{{.TitleID}}">调整标签 · <span data-batch-count>0</span> 个{{.Label}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+  <div class="modal-header"><h2 class="modal-title" id="{{.TitleID}}">调整标签：<span data-batch-count>0</span> 个{{.Label}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
   <div class="modal-body">
     <div class="mb-3">
       <div class="form-selectgroup w-100" role="radiogroup" aria-label="调整方式">

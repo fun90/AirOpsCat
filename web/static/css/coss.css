@@ -1,61 +1,95 @@
-/* coss.com/ui 独立样式系统（无 Tabler / Bootstrap 依赖） */
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Ribbon (by request) · redesign: full
+ * nav: kept top bar, regrouped (wordmark, five groups, tools right) · signature: kept, the live traffic map as the lit instrument panel · states: loading, empty, error, full · ribbon: dawn (light), two-in-the-morning (dark)
+ * axes: light/grotesk-sans/chromatic-teal · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, an admin shares its shell with every admin; the map panel and the levels band carry what is specific */
+
+/* coss.com/ui 类名层 + Ribbon 观感：亮色 dawn（暖白纸面、青色信号），暗色 two-in-the-morning（蓝黑、琥珀信号）；主按钮保持品牌墨色 */
+
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 400; font-display: swap; src: url("/static/fonts/figtree-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 500; font-display: swap; src: url("/static/fonts/figtree-500.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 600; font-display: swap; src: url("/static/fonts/figtree-600.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("/static/fonts/instrument-sans-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("/static/fonts/instrument-sans-500.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("/static/fonts/instrument-sans-600.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 :root,
 [data-bs-theme="light"] {
     color-scheme: light;
-    --coss-radius: 0.625rem;
+    --coss-radius: 0.75rem;
     --coss-radius-sm: 0.375rem;
-    --coss-radius-md: 0.5rem;
-    --coss-radius-lg: 0.75rem;
-    --coss-radius-xl: 0.875rem;
+    --coss-radius-md: 0.625rem;
+    --coss-radius-lg: 1rem;
+    --coss-radius-xl: 1.25rem;
+    --coss-radius-pill: 999px;
 
-    --coss-canvas: #fafafa;
-    --coss-background: #ffffff;
-    --coss-foreground: #18181b;
-    --coss-card: #ffffff;
-    --coss-card-foreground: #18181b;
-    --coss-popover: #ffffff;
-    --coss-popover-foreground: #18181b;
-    --coss-primary: #18181b;
-    --coss-primary-foreground: #fafafa;
-    --coss-secondary: color-mix(in srgb, #18181b 5%, transparent);
-    --coss-secondary-foreground: #18181b;
-    --coss-muted: color-mix(in srgb, #18181b 4%, transparent);
-    --coss-muted-subtle: color-mix(in srgb, #18181b 2.5%, transparent);
-    --coss-muted-foreground: #52525b;
-    --coss-accent: color-mix(in srgb, #18181b 5%, transparent);
-    --coss-accent-foreground: #18181b;
+    /* 纸面：页面底色略深于面板，面板靠一级亮度与顶部高光浮起 */
+    --coss-canvas: oklch(96.9% 0.009 82);
+    --coss-background: oklch(98.2% 0.008 82);
+    --coss-foreground: oklch(18% 0.006 80);
+    --coss-card: oklch(99.1% 0.005 84);
+    --coss-card-foreground: oklch(18% 0.006 80);
+    --coss-popover: oklch(99.1% 0.005 84);
+    --coss-popover-foreground: oklch(18% 0.006 80);
+    --coss-primary: oklch(20% 0.008 80);
+    --coss-primary-foreground: oklch(98.2% 0.008 82);
+    --coss-secondary: color-mix(in oklab, oklch(18% 0.006 80) 5%, transparent);
+    --coss-secondary-foreground: oklch(18% 0.006 80);
+    --coss-muted: color-mix(in oklab, oklch(18% 0.006 80) 4.5%, transparent);
+    --coss-muted-subtle: color-mix(in oklab, oklch(18% 0.006 80) 2.5%, transparent);
+    --coss-muted-foreground: oklch(47% 0.012 80);
+    --coss-accent: color-mix(in oklab, oklch(18% 0.006 80) 5.5%, transparent);
+    --coss-accent-foreground: oklch(18% 0.006 80);
 
-    --coss-border: color-mix(in srgb, #09090b 10%, transparent);
-    --coss-input: color-mix(in srgb, #09090b 14%, transparent);
-    --coss-ring: #71717a;
+    --coss-border: oklch(89.5% 0.011 82);
+    --coss-border-strong: oklch(83% 0.012 82);
+    --coss-input: oklch(66% 0.012 80);
+    --coss-ring: oklch(52% 0.09 190);
 
-    /* coss.com/ui 语义令牌：基底色（*-500）+ 浅色模式高对比文字色（*-700） */
-    --coss-destructive: #ef4444;
-    --coss-destructive-foreground: #b91c1c;
-    --coss-destructive-surface: color-mix(in srgb, #ef4444 8%, transparent);
-    --coss-destructive-border: color-mix(in srgb, #ef4444 18%, transparent);
-    --coss-success: #10b981;
-    --coss-success-foreground: #047857;
-    --coss-success-surface: color-mix(in srgb, #10b981 8%, transparent);
-    --coss-success-border: color-mix(in srgb, #10b981 18%, transparent);
-    --coss-warning: #f59e0b;
-    --coss-warning-foreground: #b45309;
-    --coss-warning-surface: color-mix(in srgb, #f59e0b 10%, transparent);
-    --coss-warning-border: color-mix(in srgb, #f59e0b 20%, transparent);
-    --coss-info: #3b82f6;
-    --coss-info-foreground: #1d4ed8;
-    --coss-info-surface: color-mix(in srgb, #3b82f6 8%, transparent);
-    --coss-info-border: color-mix(in srgb, #3b82f6 18%, transparent);
-    --coss-purple: #8b5cf6;
-    --coss-purple-foreground: #6d28d9;
-    --coss-purple-surface: color-mix(in srgb, #8b5cf6 8%, transparent);
-    --coss-purple-border: color-mix(in srgb, #8b5cf6 18%, transparent);
+    /* 信号色：当前位置、焦点、选中；只作标记，不作填充 */
+    --coss-signal: oklch(44% 0.075 190);
+    --coss-signal-soft: oklch(92% 0.028 190);
+    --coss-signal-ink: oklch(98% 0.006 85);
 
-    --coss-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
-    --coss-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.06), 0 1px 3px 0 rgba(0, 0, 0, 0.04);
-    --coss-shadow-lg: 0 12px 28px -6px rgba(0, 0, 0, 0.1), 0 4px 10px -4px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(9, 9, 11, 0.04);
-    --coss-shadow-xl: 0 24px 48px -12px rgba(0, 0, 0, 0.18), 0 8px 18px -6px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(9, 9, 11, 0.05);
+    --coss-white: oklch(99.5% 0.003 85);
+    --coss-black: oklch(16% 0.006 80);
+
+    --coss-destructive: oklch(56% 0.19 27);
+    --coss-destructive-foreground: oklch(47% 0.17 27);
+    --coss-destructive-ink: oklch(98.5% 0.006 85);
+    --coss-destructive-surface: color-mix(in oklab, oklch(56% 0.19 27) 8%, transparent);
+    --coss-destructive-border: color-mix(in oklab, oklch(56% 0.19 27) 24%, transparent);
+    --coss-success: oklch(62% 0.13 158);
+    --coss-success-foreground: oklch(44% 0.1 158);
+    --coss-success-surface: color-mix(in oklab, oklch(62% 0.13 158) 9%, transparent);
+    --coss-success-border: color-mix(in oklab, oklch(62% 0.13 158) 24%, transparent);
+    --coss-warning: oklch(76% 0.15 72);
+    --coss-warning-foreground: oklch(49% 0.11 62);
+    --coss-warning-ink: oklch(22% 0.04 62);
+    --coss-warning-surface: color-mix(in oklab, oklch(76% 0.15 72) 13%, transparent);
+    --coss-warning-border: color-mix(in oklab, oklch(76% 0.15 72) 30%, transparent);
+    --coss-info: oklch(56% 0.11 232);
+    --coss-info-foreground: oklch(45% 0.1 236);
+    --coss-info-surface: color-mix(in oklab, oklch(56% 0.11 232) 9%, transparent);
+    --coss-info-border: color-mix(in oklab, oklch(56% 0.11 232) 24%, transparent);
+    --coss-purple: oklch(54% 0.13 305);
+    --coss-purple-foreground: oklch(45% 0.13 305);
+    --coss-purple-surface: color-mix(in oklab, oklch(54% 0.13 305) 9%, transparent);
+    --coss-purple-border: color-mix(in oklab, oklch(54% 0.13 305) 24%, transparent);
+
+    /* 机加工部件：自上而下受光 */
+    --coss-part-hi: oklch(99.4% 0.004 84);
+    --coss-part-lo: oklch(95.6% 0.009 82);
+    --coss-edge-light: inset 0 1px 0 oklch(100% 0 0 / 0.7);
+    --coss-shadow-part: 0 1px 0 oklch(20% 0.01 80 / 0.1), 0 2px 4px -2px oklch(20% 0.01 80 / 0.16);
+    --coss-shadow-xs: 0 1px 2px oklch(20% 0.01 80 / 0.05);
+    --coss-shadow-sm: 0 1px 0 oklch(20% 0.01 80 / 0.06), 0 4px 10px -6px oklch(20% 0.01 80 / 0.14);
+    --coss-shadow-lg: 0 1px 0 oklch(20% 0.01 80 / 0.08), 0 16px 32px -14px oklch(20% 0.02 80 / 0.28);
+    --coss-shadow-xl: 0 1px 0 oklch(20% 0.01 80 / 0.1), 0 24px 48px -16px oklch(20% 0.02 80 / 0.35);
+    --coss-scrollbar: color-mix(in oklab, oklch(47% 0.012 80) 32%, transparent);
+    --coss-scrollbar-hover: color-mix(in oklab, oklch(47% 0.012 80) 52%, transparent);
+    --coss-backdrop: oklch(18% 0.01 80 / 0.42);
+    --coss-selection: color-mix(in oklab, oklch(52% 0.09 190) 22%, transparent);
+
     --coss-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --coss-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --coss-ease-continuity: cubic-bezier(0.32, 0.72, 0, 1);
@@ -65,10 +99,12 @@
     --coss-dur-reduced: 150ms;
     --coss-stagger-item: 25ms;
 
-    --coss-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --coss-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --coss-forms-bg: var(--coss-background);
-    --coss-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --coss-font-sans: "Figtree", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", ui-sans-serif, system-ui, sans-serif;
+    --coss-font-display: "Instrument Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", ui-sans-serif, system-ui, sans-serif;
+    --coss-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --coss-tracking-display: -0.03em;
+    --coss-forms-bg: oklch(99.4% 0.004 84);
+    --coss-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23736c63' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 @media (min-width: 768px) and (pointer: fine) {
@@ -81,61 +117,76 @@
 
 [data-bs-theme="dark"] {
     color-scheme: dark;
-    --coss-canvas: #09090b;
-    --coss-background: #09090b;
-    --coss-foreground: #f4f4f5;
-    --coss-card: #121215;
-    --coss-card-foreground: #f4f4f5;
-    --coss-popover: #18181b;
-    --coss-popover-foreground: #f4f4f5;
-    --coss-primary: #f4f4f5;
-    --coss-primary-foreground: #18181b;
-    --coss-secondary: color-mix(in srgb, #ffffff 8%, transparent);
-    --coss-secondary-foreground: #f4f4f5;
-    --coss-muted: color-mix(in srgb, #ffffff 6%, transparent);
-    --coss-muted-subtle: color-mix(in srgb, #ffffff 3.5%, transparent);
-    --coss-muted-foreground: #a1a1aa;
-    --coss-accent: color-mix(in srgb, #ffffff 8%, transparent);
-    --coss-accent-foreground: #f4f4f5;
+    --coss-canvas: oklch(13.2% 0.022 258);
+    --coss-background: oklch(14.6% 0.022 258);
+    --coss-foreground: oklch(93.5% 0.012 85);
+    --coss-card: oklch(16.6% 0.022 258);
+    --coss-card-foreground: oklch(93.5% 0.012 85);
+    --coss-popover: oklch(19.5% 0.022 258);
+    --coss-popover-foreground: oklch(93.5% 0.012 85);
+    --coss-primary: oklch(93.5% 0.012 85);
+    --coss-primary-foreground: oklch(16% 0.022 258);
+    --coss-secondary: color-mix(in oklab, oklch(93.5% 0.012 85) 8%, transparent);
+    --coss-secondary-foreground: oklch(93.5% 0.012 85);
+    --coss-muted: color-mix(in oklab, oklch(93.5% 0.012 85) 6%, transparent);
+    --coss-muted-subtle: color-mix(in oklab, oklch(93.5% 0.012 85) 3.5%, transparent);
+    --coss-muted-foreground: oklch(72% 0.02 255);
+    --coss-accent: color-mix(in oklab, oklch(93.5% 0.012 85) 8%, transparent);
+    --coss-accent-foreground: oklch(93.5% 0.012 85);
 
-    --coss-border: color-mix(in srgb, #ffffff 10%, transparent);
-    --coss-input: color-mix(in srgb, #ffffff 14%, transparent);
-    --coss-ring: #a1a1aa;
+    --coss-border: oklch(25% 0.022 258);
+    --coss-border-strong: oklch(31% 0.022 258);
+    --coss-input: oklch(48% 0.02 258);
+    --coss-ring: oklch(82% 0.095 68);
 
-    /* coss.com/ui 暗色模式语义令牌：基底色（*-500）+ 柔和明亮文字色（*-400） */
-    --coss-destructive: #ef4444;
-    --coss-destructive-foreground: #f87171;
-    --coss-destructive-surface: color-mix(in srgb, #ef4444 16%, transparent);
-    --coss-destructive-border: color-mix(in srgb, #f87171 22%, transparent);
-    --coss-success: #10b981;
-    --coss-success-foreground: #34d399;
-    --coss-success-surface: color-mix(in srgb, #10b981 16%, transparent);
-    --coss-success-border: color-mix(in srgb, #34d399 22%, transparent);
-    --coss-warning: #f59e0b;
-    --coss-warning-foreground: #fbbf24;
-    --coss-warning-surface: color-mix(in srgb, #f59e0b 16%, transparent);
-    --coss-warning-border: color-mix(in srgb, #fbbf24 22%, transparent);
-    --coss-info: #3b82f6;
-    --coss-info-foreground: #60a5fa;
-    --coss-info-surface: color-mix(in srgb, #3b82f6 16%, transparent);
-    --coss-info-border: color-mix(in srgb, #60a5fa 22%, transparent);
-    --coss-purple: #8b5cf6;
-    --coss-purple-foreground: #a78bfa;
-    --coss-purple-surface: color-mix(in srgb, #8b5cf6 16%, transparent);
-    --coss-purple-border: color-mix(in srgb, #a78bfa 22%, transparent);
+    --coss-signal: oklch(82% 0.095 68);
+    --coss-signal-soft: color-mix(in oklab, oklch(82% 0.095 68) 16%, transparent);
+    --coss-signal-ink: oklch(20% 0.03 62);
 
-    --coss-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
-    --coss-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.45), 0 2px 6px -1px rgba(0, 0, 0, 0.28);
-    --coss-shadow-lg: 0 14px 32px -6px rgba(0, 0, 0, 0.65), 0 4px 12px -4px rgba(0, 0, 0, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-    --coss-shadow-xl: 0 28px 56px -12px rgba(0, 0, 0, 0.8), 0 10px 24px -6px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+    --coss-destructive: oklch(64% 0.19 25);
+    --coss-destructive-foreground: oklch(73% 0.15 25);
+    --coss-destructive-ink: oklch(16% 0.022 258);
+    --coss-destructive-surface: color-mix(in oklab, oklch(64% 0.19 25) 16%, transparent);
+    --coss-destructive-border: color-mix(in oklab, oklch(73% 0.15 25) 28%, transparent);
+    --coss-success: oklch(70% 0.13 158);
+    --coss-success-foreground: oklch(79% 0.11 158);
+    --coss-success-surface: color-mix(in oklab, oklch(70% 0.13 158) 15%, transparent);
+    --coss-success-border: color-mix(in oklab, oklch(79% 0.11 158) 26%, transparent);
+    --coss-warning: oklch(85% 0.14 96);
+    --coss-warning-foreground: oklch(87% 0.13 96);
+    --coss-warning-ink: oklch(20% 0.04 90);
+    --coss-warning-surface: color-mix(in oklab, oklch(85% 0.14 96) 14%, transparent);
+    --coss-warning-border: color-mix(in oklab, oklch(87% 0.13 96) 26%, transparent);
+    --coss-info: oklch(68% 0.1 232);
+    --coss-info-foreground: oklch(78% 0.09 232);
+    --coss-info-surface: color-mix(in oklab, oklch(68% 0.1 232) 16%, transparent);
+    --coss-info-border: color-mix(in oklab, oklch(78% 0.09 232) 26%, transparent);
+    --coss-purple: oklch(66% 0.13 305);
+    --coss-purple-foreground: oklch(78% 0.1 305);
+    --coss-purple-surface: color-mix(in oklab, oklch(66% 0.13 305) 16%, transparent);
+    --coss-purple-border: color-mix(in oklab, oklch(78% 0.1 305) 26%, transparent);
 
-    --coss-forms-bg: #141418;
-    --coss-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --coss-part-hi: oklch(23% 0.022 258);
+    --coss-part-lo: oklch(19% 0.022 258);
+    --coss-edge-light: inset 0 1px 0 oklch(100% 0 0 / 0.07);
+    --coss-shadow-part: 0 1px 0 oklch(5% 0.01 258 / 0.5), 0 3px 6px -3px oklch(5% 0.01 258 / 0.6);
+    --coss-shadow-xs: 0 1px 2px oklch(5% 0.01 258 / 0.4);
+    --coss-shadow-sm: 0 1px 0 oklch(5% 0.01 258 / 0.45), 0 6px 14px -8px oklch(5% 0.01 258 / 0.6);
+    --coss-shadow-lg: 0 1px 0 oklch(5% 0.01 258 / 0.5), 0 18px 36px -14px oklch(5% 0.01 258 / 0.75), inset 0 1px 0 oklch(100% 0 0 / 0.05);
+    --coss-shadow-xl: 0 1px 0 oklch(5% 0.01 258 / 0.55), 0 28px 56px -16px oklch(5% 0.01 258 / 0.85), inset 0 1px 0 oklch(100% 0 0 / 0.06);
+    --coss-scrollbar: color-mix(in oklab, oklch(72% 0.02 255) 26%, transparent);
+    --coss-scrollbar-hover: color-mix(in oklab, oklch(72% 0.02 255) 45%, transparent);
+    --coss-backdrop: oklch(6% 0.015 258 / 0.62);
+    --coss-selection: color-mix(in oklab, oklch(82% 0.095 68) 26%, transparent);
+
+    --coss-forms-bg: oklch(15.2% 0.022 258);
+    --coss-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a5adbf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+html, body { overflow-x: clip; }
 body {
     margin: 0;
     font-family: var(--coss-font-sans);
@@ -143,13 +194,16 @@ body {
     line-height: 1.5;
     color: var(--coss-foreground);
     background-color: var(--coss-canvas);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
-a { color: inherit; text-decoration: none; }
-a:hover { text-decoration: underline; }
+a { color: inherit; text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration: underline; text-decoration-color: var(--coss-signal); }
+::selection { background: var(--coss-selection); }
+/* 焦点环：信号色、即时出现，不做过渡 */
+:focus-visible { outline: 2px solid var(--coss-ring); outline-offset: 2px; }
 img, svg { vertical-align: middle; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -173,29 +227,24 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
 /* 细窄柔和滚动条，贴合 coss 质感 */
 * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(113, 113, 122, 0.3) transparent;
-}
-[data-bs-theme="dark"] * {
-    scrollbar-color: rgba(161, 161, 170, 0.28) transparent;
+    scrollbar-color: var(--coss-scrollbar) transparent;
 }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-    background-color: rgba(113, 113, 122, 0.28);
+    background-color: var(--coss-scrollbar);
     border-radius: 9999px;
 }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(113, 113, 122, 0.48); }
-[data-bs-theme="dark"] ::-webkit-scrollbar-thumb { background-color: rgba(161, 161, 170, 0.26); }
-[data-bs-theme="dark"] ::-webkit-scrollbar-thumb:hover { background-color: rgba(161, 161, 170, 0.45); }
+::-webkit-scrollbar-thumb:hover { background-color: var(--coss-scrollbar-hover); }
 ::-webkit-scrollbar-corner { background: transparent; }
 
 /* 页面壳层与容器 */
 .page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .page-center { justify-content: center; align-items: center; }
 .page-wrapper { flex: 1; display: flex; flex-direction: column; }
-.page-header { padding: 1.25rem 0 0.75rem; }
+.page-header { padding: 2rem 0 1.25rem; }
 .page-body { padding: 0.5rem 0 calc(2.5rem + env(safe-area-inset-bottom, 0px)); flex: 1; }
-.page-title { margin: 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; text-wrap: balance; }
+.page-title { margin: 0; font-family: var(--coss-font-display); font-size: 2rem; font-weight: 400; letter-spacing: var(--coss-tracking-display); line-height: 1.1; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
 
 .container, .container-xl, .container-tight {
     width: 100%;
@@ -212,7 +261,7 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     position: sticky;
     top: 0;
     z-index: 1030;
-    background-color: color-mix(in srgb, var(--coss-background) 86%, transparent);
+    background-color: color-mix(in oklab, var(--coss-background) 88%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--coss-border);
@@ -228,7 +277,7 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     gap: 0.5rem 1rem;
 }
 .navbar-brand { display: inline-flex; align-items: center; text-decoration: none !important; }
-.navbar-brand-image { height: 1.75rem; width: auto; display: block; }
+.navbar-brand-image { height: 1.875rem; width: auto; display: block; }
 .navbar-toggler {
     display: inline-flex;
     align-items: center;
@@ -274,7 +323,7 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 .navbar-nav .nav-link:hover, .navbar-nav .nav-link:focus-visible { background-color: var(--coss-accent); color: var(--coss-foreground); }
-.navbar-nav .nav-item.active > .nav-link, .navbar-nav .nav-link.active { background-color: var(--coss-accent); color: var(--coss-foreground); font-weight: 600; }
+.navbar-nav .nav-item.active > .nav-link, .navbar-nav .nav-link.active { background-color: var(--coss-accent); color: var(--coss-foreground); box-shadow: inset 0 -2px 0 var(--coss-signal); }
 .dropdown-toggle::after {
     content: "";
     display: inline-block;
@@ -305,7 +354,7 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     .navbar-collapse .dropdown-item { padding: 0.5rem 0.625rem; }
     .fixed-bottom { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
     .page-header { padding: 0.875rem 0 0.5rem; }
-    .page-title { font-size: 1.25rem; }
+    .page-title { font-size: 1.5rem; }
     .card-header, .card-body, .card-footer, .list-group-item { padding-left: 0.875rem; padding-right: 0.875rem; }
     .table th, .table td { padding: 0.5625rem 0.625rem; }
     .modal { padding: calc(0.75rem + env(safe-area-inset-top, 0px)) calc(0.75rem + env(safe-area-inset-right, 0px)) calc(0.75rem + env(safe-area-inset-bottom, 0px)) calc(0.75rem + env(safe-area-inset-left, 0px)); }
@@ -340,7 +389,6 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     height: 100%;
     background-color: var(--coss-primary);
     border-radius: 9999px;
-    transition: width 0.5s var(--coss-ease-out);
 }
 /* 轨道透明，只显示移动段；提高优先级以压过后声明的 .bg-primary !important */
 .progress-bar.progress-bar-indeterminate {
@@ -356,9 +404,10 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     bottom: 0;
     left: -40%;
     width: 40%;
-    background-color: var(--coss-primary);
+    background-color: var(--coss-signal);
     animation: coss-indeterminate 1.2s ease-in-out infinite;
 }
+/* Hallmark 10a 例外：nav-progress 回归测试以 left 取样判断动画在跑，保留原关键帧 */
 @keyframes coss-indeterminate {
     0% { left: -40%; }
     100% { left: 100%; }
@@ -371,7 +420,7 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     color: var(--coss-card-foreground);
     border: 1px solid var(--coss-border);
     border-radius: var(--coss-radius-lg);
-    box-shadow: var(--coss-shadow-xs);
+    box-shadow: var(--coss-edge-light), var(--coss-shadow-sm);
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -383,17 +432,17 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     align-items: center;
     flex-wrap: wrap;
     gap: 0.5rem;
-    padding: 0.875rem 1.25rem;
+    padding: 1rem 1.25rem;
     border-bottom: 1px solid var(--coss-border);
 }
-.card-title { margin: 0; font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em; display: inline-flex; align-items: center; text-wrap: balance; }
+.card-title { margin: 0; font-family: var(--coss-font-display); font-size: 1.0625rem; font-weight: 500; letter-spacing: -0.015em; display: inline-flex; align-items: center; text-wrap: balance; }
 .card-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 0.375rem; }
 .card-body { padding: 1.25rem; flex: 1 1 auto; }
 .card > .list-group { flex: 1 1 auto; }
 .card-footer {
     margin-top: auto;
     padding: 0.75rem 1.25rem;
-    background-color: var(--coss-muted-subtle);
+    background-color: transparent;
     border-top: 1px solid var(--coss-border);
     border-bottom-left-radius: calc(var(--coss-radius-lg) - 1px);
     border-bottom-right-radius: calc(var(--coss-radius-lg) - 1px);
@@ -418,58 +467,60 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     font-size: 0.875rem;
     font-weight: 500;
     line-height: 1.25;
-    border-radius: var(--coss-radius-md);
-    border: 1px solid var(--coss-border);
-    background-color: var(--coss-card);
+    min-height: 2.25rem;
+    border-radius: var(--coss-radius-pill);
+    border: 1px solid var(--coss-border-strong);
+    background-color: var(--coss-part-lo);
+    background-image: linear-gradient(var(--coss-part-hi), var(--coss-part-lo));
     color: var(--coss-foreground);
-    box-shadow: var(--coss-shadow-xs);
+    box-shadow: var(--coss-edge-light), var(--coss-shadow-part);
     text-decoration: none !important;
     white-space: nowrap;
+    cursor: pointer;
     transition: background-color 0.15s var(--coss-ease-out), border-color 0.15s var(--coss-ease-out), color 0.15s var(--coss-ease-out), opacity 0.15s var(--coss-ease-out), transform 0.12s var(--coss-ease-out);
 }
-.btn:hover { background-color: var(--coss-accent); border-color: var(--coss-input); color: var(--coss-accent-foreground); }
-.btn:not(:disabled):not(.disabled):not(.btn-link):active { transform: scale(0.98); }
+.btn:hover { background-image: linear-gradient(var(--coss-part-hi), var(--coss-part-hi)); border-color: var(--coss-input); color: var(--coss-accent-foreground); }
+.btn:not(:disabled):not(.disabled):not(.btn-link):active { transform: translateY(1px) scale(0.98); box-shadow: inset 0 1px 2px color-mix(in oklab, var(--coss-black) 14%, transparent); }
 .btn-icon:not(:disabled):not(.disabled):active { transform: scale(0.95); }
-.btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--coss-background), 0 0 0 4px var(--coss-ring); }
-.btn:disabled, .btn.disabled { opacity: 0.45; pointer-events: none; }
+.btn:focus-visible { outline: 2px solid var(--coss-ring); outline-offset: 2px; }
+.btn:disabled, .btn.disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 
-.btn-sm { padding: 0.25rem 0.625rem; font-size: 0.8125rem; border-radius: calc(var(--coss-radius-md) - 1px); }
+.btn-sm { min-height: 1.875rem; padding: 0.25rem 0.75rem; font-size: 0.8125rem; }
 .btn-icon { width: 2.125rem; height: 2.125rem; padding: 0; }
-.btn-sm.btn-icon { width: 1.75rem; height: 1.75rem; }
+.btn-sm.btn-icon { width: 1.875rem; height: 1.875rem; min-height: 0; }
 
 .btn-primary {
     background-color: var(--coss-primary);
+    background-image: none;
     border-color: var(--coss-primary);
     color: var(--coss-primary-foreground);
-    box-shadow: var(--coss-shadow-sm), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+    box-shadow: var(--coss-shadow-part), inset 0 1px 0 color-mix(in oklab, var(--coss-primary-foreground) 22%, transparent);
 }
-.btn-primary:hover, .btn-primary:focus-visible { background-color: var(--coss-primary); border-color: var(--coss-primary); color: var(--coss-primary-foreground); opacity: 0.9; }
-.btn-secondary { background-color: var(--coss-secondary); border-color: var(--coss-border); color: var(--coss-secondary-foreground); }
-.btn-outline-primary { background-color: var(--coss-card); border-color: var(--coss-input); color: var(--coss-foreground); }
+.btn-primary:hover, .btn-primary:focus-visible { background-color: var(--coss-primary); background-image: none; border-color: var(--coss-primary); color: var(--coss-primary-foreground); opacity: 0.88; }
+.btn-secondary { background-image: none; background-color: var(--coss-secondary); border-color: var(--coss-border); color: var(--coss-secondary-foreground); }
+.btn-outline-primary { border-color: var(--coss-input); color: var(--coss-foreground); }
 .btn-outline-primary:hover { background-color: var(--coss-accent); border-color: var(--coss-ring); }
-.btn-outline-secondary { background-color: transparent; border-color: var(--coss-border); color: var(--coss-muted-foreground); box-shadow: none; }
-.btn-outline-secondary:hover { background-color: var(--coss-accent); border-color: var(--coss-input); color: var(--coss-foreground); }
-.btn-danger { background-color: var(--coss-destructive); border-color: var(--coss-destructive); color: #ffffff; }
-[data-bs-theme="dark"] .btn-danger { color: #09090b; }
-.btn-danger:hover { opacity: 0.9; color: #ffffff; }
-[data-bs-theme="dark"] .btn-danger:hover { color: #09090b; }
-.btn-outline-danger, .btn-ghost-danger { background-color: transparent; color: var(--coss-destructive-foreground); box-shadow: none; }
+.btn-outline-secondary { background-image: none; background-color: transparent; border-color: var(--coss-border-strong); color: var(--coss-muted-foreground); box-shadow: none; }
+.btn-outline-secondary:hover { background-image: none; background-color: var(--coss-accent); border-color: var(--coss-input); color: var(--coss-foreground); }
+.btn-danger { background-image: none; background-color: var(--coss-destructive); border-color: var(--coss-destructive); color: var(--coss-destructive-ink); }
+.btn-danger:hover { background-image: none; opacity: 0.9; color: var(--coss-destructive-ink); }
+.btn-outline-danger, .btn-ghost-danger { background-image: none; background-color: transparent; color: var(--coss-destructive-foreground); box-shadow: none; }
 .btn-outline-danger { border-color: var(--coss-destructive-border); }
 .btn-ghost-danger { border-color: transparent; }
-.btn-outline-danger:hover, .btn-ghost-danger:hover { background-color: var(--coss-destructive-surface); border-color: var(--coss-destructive-border); color: var(--coss-destructive-foreground); }
-.btn-warning { background-color: var(--coss-warning); border-color: var(--coss-warning); color: #18181b; }
-.btn-warning:hover { opacity: 0.9; color: #18181b; }
-.btn-outline-warning { background-color: transparent; border-color: var(--coss-warning-border); color: var(--coss-warning-foreground); box-shadow: none; }
-.btn-outline-warning:hover { background-color: var(--coss-warning-surface); }
-.btn-ghost-secondary { background-color: transparent; border-color: transparent; box-shadow: none; color: var(--coss-muted-foreground); }
-.btn-ghost-secondary:hover { background-color: var(--coss-accent); border-color: transparent; color: var(--coss-foreground); }
-.btn-link { background-color: transparent; border-color: transparent; box-shadow: none; color: var(--coss-foreground); }
-.btn-link:hover { background-color: transparent; border-color: transparent; color: var(--coss-info); text-decoration: underline !important; }
+.btn-outline-danger:hover, .btn-ghost-danger:hover { background-image: none; background-color: var(--coss-destructive-surface); border-color: var(--coss-destructive-border); color: var(--coss-destructive-foreground); }
+.btn-warning { background-image: none; background-color: var(--coss-warning); border-color: var(--coss-warning); color: var(--coss-warning-ink); }
+.btn-warning:hover { background-image: none; opacity: 0.9; color: var(--coss-warning-ink); }
+.btn-outline-warning { background-image: none; background-color: transparent; border-color: var(--coss-warning-border); color: var(--coss-warning-foreground); box-shadow: none; }
+.btn-outline-warning:hover { background-image: none; background-color: var(--coss-warning-surface); }
+.btn-ghost-secondary { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; color: var(--coss-muted-foreground); }
+.btn-ghost-secondary:hover { background-image: none; background-color: var(--coss-accent); border-color: transparent; color: var(--coss-foreground); }
+.btn-link { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; color: var(--coss-foreground); }
+.btn-link:hover { background-image: none; background-color: transparent; border-color: transparent; color: var(--coss-foreground); text-decoration: underline !important; text-decoration-color: var(--coss-signal) !important; }
 
 .btn-group, .btn-group-sm { position: relative; display: inline-flex; align-items: center; }
 .btn-group > .btn:not(:first-child), .btn-group-sm > .btn:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
 .btn-group > .btn:not(:last-child), .btn-group-sm > .btn:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.btn-group > .btn.active, .btn-group-sm > .btn.active { background-color: var(--coss-primary); border-color: var(--coss-primary); color: var(--coss-primary-foreground); z-index: 1; }
+.btn-group > .btn.active, .btn-group-sm > .btn.active { background-image: none; background-color: var(--coss-primary); border-color: var(--coss-primary); color: var(--coss-primary-foreground); z-index: 1; }
 
 .btn-close {
     position: relative;
@@ -513,11 +564,11 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    border-radius: var(--coss-radius-sm);
+    border-radius: var(--coss-radius-pill);
     font-weight: 500;
     font-size: 0.75rem;
     line-height: 1.2;
-    padding: 0.1875rem 0.5rem;
+    padding: 0.1875rem 0.5625rem;
     border: 1px solid transparent;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -526,15 +577,15 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
 .bg-primary-lt { background-color: var(--coss-secondary) !important; color: var(--coss-secondary-foreground) !important; border-color: transparent; }
 .bg-secondary-lt { background-color: var(--coss-muted) !important; color: var(--coss-muted-foreground) !important; border-color: transparent; }
 .bg-green-lt { background-color: var(--coss-success-surface) !important; color: var(--coss-success-foreground) !important; border-color: transparent; }
-.bg-red { background-color: var(--coss-destructive) !important; color: #ffffff !important; }
-.bg-orange { background-color: var(--coss-warning) !important; color: #18181b !important; }
+.bg-red { background-color: var(--coss-destructive) !important; color: var(--coss-destructive-ink) !important; }
+.bg-orange { background-color: var(--coss-warning) !important; color: var(--coss-warning-ink) !important; }
 .bg-red-lt, .bg-danger-lt { background-color: var(--coss-destructive-surface) !important; color: var(--coss-destructive-foreground) !important; border-color: transparent; }
 .bg-yellow-lt, .bg-orange-lt, .bg-warning-lt { background-color: var(--coss-warning-surface) !important; color: var(--coss-warning-foreground) !important; border-color: transparent; }
 .bg-blue-lt, .bg-azure-lt, .bg-info-lt { background-color: var(--coss-info-surface) !important; color: var(--coss-info-foreground) !important; border-color: transparent; }
 .bg-purple-lt { background-color: var(--coss-purple-surface) !important; color: var(--coss-purple-foreground) !important; border-color: transparent; }
 .bg-transparent { background-color: transparent !important; }
 
-.status-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background-color: var(--coss-muted-foreground); flex-shrink: 0; }
+.status-dot { display: inline-block; vertical-align: middle; width: 0.5rem; height: 0.5rem; border-radius: 50%; background-color: var(--coss-muted-foreground); flex-shrink: 0; }
 .status-green { background-color: var(--coss-success); }
 .status-red { background-color: var(--coss-destructive); }
 .status-yellow { background-color: var(--coss-warning); }
@@ -551,7 +602,7 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
 .avatar-sm { width: 1.75rem; height: 1.75rem; font-size: 0.875rem; }
 
 /* 表单 */
-.form-label { display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500; color: var(--coss-foreground); }
+.form-label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weight: 500; color: var(--coss-muted-foreground); }
 .form-label.required::after { content: " *"; color: var(--coss-destructive); }
 .form-hint { margin-top: 0.375rem; font-size: 0.75rem; color: var(--coss-muted-foreground); }
 .form-control, .form-select {
@@ -564,14 +615,15 @@ h1, h2, h3, h4, h5, p, ul, ol { margin-top: 0; }
     background-color: var(--coss-forms-bg);
     border: 1px solid var(--coss-input);
     border-radius: var(--coss-radius-md);
-    box-shadow: var(--coss-shadow-xs);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: inset 0 1px 2px color-mix(in oklab, var(--coss-foreground) 6%, transparent);
+    transition: border-color 0.15s var(--coss-ease-out), background-color 0.15s var(--coss-ease-out);
 }
 .form-control:focus, .form-select:focus {
-    outline: none;
+    outline: 2px solid var(--coss-ring);
+    outline-offset: -1px;
     border-color: var(--coss-ring);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--coss-ring) 22%, transparent);
 }
+.form-control:disabled, .form-select:disabled, .form-control[readonly] { opacity: 0.6; cursor: not-allowed; }
 .form-select {
     appearance: none;
     -webkit-appearance: none;
@@ -660,7 +712,8 @@ input[type="number"] {
 .coss-dt-trigger[aria-expanded="true"] .coss-dt-icon { opacity: 1; color: var(--coss-foreground); }
 .coss-dt-trigger[aria-expanded="true"] {
     border-color: var(--coss-ring);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--coss-ring) 22%, transparent);
+    outline: 2px solid var(--coss-ring);
+    outline-offset: -1px;
 }
 .coss-dt-pop {
     position: fixed; z-index: 1080; width: max-content; max-width: calc(100vw - 1rem);
@@ -767,7 +820,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .is-invalid ~ .invalid-feedback, .has-validation .is-invalid ~ .invalid-feedback { display: block; }
 
 .input-group { position: relative; display: flex; flex-wrap: wrap; align-items: stretch; width: 100%; border-radius: var(--coss-radius-md); }
-.input-group:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--coss-ring) 22%, transparent); }
+.input-group:focus-within { box-shadow: none; }
 .input-group > .form-control, .input-group > .form-select, .input-group > .ts-wrapper { position: relative; flex: 1 1 auto; width: 1%; min-width: 0; }
 .input-group > .form-control:focus, .input-group > .form-select:focus { z-index: 3; box-shadow: none; }
 .input-group-text {
@@ -798,9 +851,9 @@ input[type="search"]::-webkit-search-cancel-button {
     background-color: var(--coss-forms-bg);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color 0.15s var(--coss-ease-out), border-color 0.15s var(--coss-ease-out), box-shadow 0.15s var(--coss-ease-out);
+    transition: background-color 0.15s var(--coss-ease-out), border-color 0.15s var(--coss-ease-out);
 }
-.form-check-input:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--coss-background), 0 0 0 4px var(--coss-ring); }
+.form-check-input:focus-visible { outline: 2px solid var(--coss-ring); outline-offset: 2px; }
 .form-check-input[type="radio"] { border-radius: 50%; }
 .form-check-label { cursor: pointer; font-size: 0.875rem; }
 
@@ -823,11 +876,12 @@ input[type="search"]::-webkit-search-cancel-button {
     width: calc(1.25rem - 6px);
     height: calc(1.25rem - 6px);
     border-radius: 50%;
-    background: var(--coss-background);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    background-image: linear-gradient(var(--coss-part-hi), var(--coss-part-lo));
+    background-color: var(--coss-part-hi);
+    box-shadow: var(--coss-shadow-part);
     transition: transform 0.2s var(--coss-ease-spring);
 }
-.form-switch .form-check-input:checked { background-color: var(--coss-primary); border-color: var(--coss-primary); }
+.form-switch .form-check-input:checked { background-color: var(--coss-signal); border-color: var(--coss-signal); }
 .form-switch .form-check-input:checked::after { transform: translateX(0.875rem); }
 
 .form-selectgroup { position: relative; display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -848,22 +902,24 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 .form-selectgroup-label:active { transform: scale(0.98); }
 .form-selectgroup-input:checked + .form-selectgroup-label { border-color: var(--coss-primary); background-color: var(--coss-accent); font-weight: 500; }
+.form-selectgroup-input:focus-visible + .form-selectgroup-label { outline: 2px solid var(--coss-ring); outline-offset: 2px; }
 
 /* 表格 */
 .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .table { width: 100%; border-collapse: collapse; margin-bottom: 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .table th, .table td { padding: 0.6875rem 1rem; border-bottom: 1px solid var(--coss-border); text-align: left; }
 .table thead th {
-    background-color: var(--coss-muted-subtle);
+    background-color: transparent;
     color: var(--coss-muted-foreground);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 500;
-    letter-spacing: 0.02em;
     white-space: nowrap;
+    border-bottom-color: var(--coss-border-strong);
 }
 .table-vcenter th, .table-vcenter td { vertical-align: middle; }
 .table-fixed { table-layout: fixed; }
 .table tbody tr:hover { background-color: var(--coss-muted-subtle); }
+.table tbody tr:last-child > td { border-bottom: 0; }
 .table-active { background-color: var(--coss-accent) !important; }
 
 /* 下拉菜单与 Popover */
@@ -933,6 +989,8 @@ input[type="search"]::-webkit-search-cancel-button {
     white-space: nowrap;
 }
 .dropdown-item:hover, .dropdown-item:focus-visible, .dropdown-item.active { background-color: var(--coss-accent); color: var(--coss-accent-foreground); }
+.dropdown-item:focus-visible { outline: 2px solid var(--coss-ring); outline-offset: -2px; }
+.dropdown-item.active { box-shadow: inset 2px 0 0 var(--coss-signal); }
 
 .popover {
     position: fixed;
@@ -968,7 +1026,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .modal.is-closing { display: block; }
 .modal.is-closing,
 .modal-backdrop.is-closing { pointer-events: none; }
-.modal-backdrop { position: fixed; inset: 0; z-index: 1050; background-color: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); touch-action: none; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 1050; background-color: var(--coss-backdrop); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); touch-action: none; }
 .modal-dialog { position: relative; width: 100%; max-width: 520px; margin: 1.75rem auto; pointer-events: none; }
 .modal-sm { max-width: 380px; }
 .modal-dialog-centered { display: flex; align-items: center; min-height: calc(100% - 3.5rem); }
@@ -989,7 +1047,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 .modal-content.is-dragging { user-select: none; }
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--coss-border); }
-.modal-title { margin: 0; font-size: 1rem; font-weight: 600; text-wrap: balance; }
+.modal-title { margin: 0; font-family: var(--coss-font-display); font-size: 1.125rem; font-weight: 500; letter-spacing: -0.015em; text-wrap: balance; }
 .modal-body { position: relative; flex: 1 1 auto; padding: 1.25rem; }
 .modal-footer {
     display: flex;
@@ -998,7 +1056,7 @@ input[type="search"]::-webkit-search-cancel-button {
     justify-content: flex-end;
     gap: 0.5rem;
     padding: 0.875rem 1.25rem;
-    background-color: var(--coss-muted-subtle);
+    background-color: transparent;
     border-top: 1px solid var(--coss-border);
     border-bottom-left-radius: calc(var(--coss-radius-xl) - 1px);
     border-bottom-right-radius: calc(var(--coss-radius-xl) - 1px);
@@ -1107,13 +1165,14 @@ input[type="search"]::-webkit-search-cancel-button {
     transition: background-color 0.15s var(--coss-ease-out), border-color 0.15s var(--coss-ease-out), transform 0.12s var(--coss-ease-out);
 }
 .page-link:hover { background-color: var(--coss-accent); border-color: var(--coss-input); }
+.page-item.active .page-link { background-color: var(--coss-primary); border-color: var(--coss-primary); color: var(--coss-primary-foreground); }
 .page-link:active { transform: scale(0.97); }
 .page-item.disabled .page-link { opacity: 0.5; pointer-events: none; }
 
 /* 空状态、数据网格、加载动画 */
 .empty { text-align: center; padding: 2.5rem 1rem; color: var(--coss-muted-foreground); }
 .empty-icon { font-size: 2rem; margin-bottom: 0.5rem; }
-.empty-title { font-size: 0.9375rem; font-weight: 500; color: var(--coss-foreground); margin: 0; text-wrap: balance; }
+.empty-title { font-family: var(--coss-font-display); font-size: 1.0625rem; font-weight: 400; color: var(--coss-foreground); margin: 0; text-wrap: balance; }
 .datagrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
 .datagrid-title { font-size: 0.75rem; font-weight: 500; color: var(--coss-muted-foreground); margin-bottom: 0.25rem; }
 .datagrid-content { font-size: 0.875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -1318,7 +1377,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .rounded-pill { border-radius: 9999px !important; }
 .shadow { box-shadow: var(--coss-shadow-lg) !important; }
 
-.h1, .h2, .h3, .h4 { margin: 0 0 0.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.h1, .h2, .h3, .h4 { margin: 0 0 0.5rem; font-family: var(--coss-font-display); font-weight: 500; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; text-wrap: balance; }
 .h1 { font-size: 1.625rem; }
 .h2 { font-size: 1.375rem; }
 .h3 { font-size: 1.125rem; }
@@ -1329,7 +1388,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .fw-medium { font-weight: 500 !important; }
 .fw-normal { font-weight: 400 !important; }
 .small { font-size: 0.8125rem !important; }
-.subheader { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.02em; color: var(--coss-muted-foreground); }
+.subheader { font-size: 0.8125rem; font-weight: 500; color: var(--coss-muted-foreground); }
 .font-monospace { font-family: var(--coss-font-mono) !important; font-variant-numeric: tabular-nums; }
 .opacity-75 { opacity: 0.75 !important; }
 

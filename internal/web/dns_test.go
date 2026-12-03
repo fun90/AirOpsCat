@@ -98,7 +98,7 @@ func TestDNSHTTPFlow(t *testing.T) {
 		t.Fatalf("非法 IP 应 422: %d", w.Code)
 	}
 	list := do(h, "GET", "/admin/domains/1/records", nil, c, nil).Body.String()
-	if !strings.Contains(list, "hk.example.com") || !strings.Contains(list, "待创建") || !strings.Contains(list, `name="confirm" value="push"`) || !strings.Contains(list, "部署位") || !strings.Contains(list, "香港入口-1") || !strings.Contains(list, "账户订阅") || strings.Contains(list, "账户订阅定制") || !strings.Contains(list, "测试账户备注") || !strings.Contains(list, `href="/admin/accounts/99/edit?back=%2Fadmin%2Fdomains%2F1%2Frecords"`) || !strings.Contains(list, `hk.example.com<span class="d-md-none text-secondary small"> · A · 192.0.2.99`) {
+	if !strings.Contains(list, "hk.example.com") || !strings.Contains(list, "待创建") || !strings.Contains(list, `name="confirm" value="push"`) || !strings.Contains(list, "部署位") || !strings.Contains(list, "香港入口-1") || !strings.Contains(list, "账户订阅") || strings.Contains(list, "账户订阅定制") || !strings.Contains(list, "测试账户备注") || !strings.Contains(list, `href="/admin/accounts/99/edit?back=%2Fadmin%2Fdomains%2F1%2Frecords"`) || !strings.Contains(list, `hk.example.com<span class="d-md-none text-secondary small">，A，192.0.2.99`) {
 		t.Fatalf("记录页缺少账户订阅或移动端首行内容: %s", list)
 	}
 	if _, err := a.DB.Exec(`UPDATE domain_dns_record SET status='SYNCED' WHERE id=1`); err != nil {

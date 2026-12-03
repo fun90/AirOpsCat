@@ -2,12 +2,12 @@
 <body class="d-flex flex-column">
 <div class="page page-center">
     <div class="container container-tight py-4">
-        <div class="text-center mb-4">
-            <img src="/static/img/logo-light.png" height="96" alt="AirOpsCat">
+        <div class="login-head">
+            <img src="/static/img/logo-light.png" width="56" height="56" alt="AirOpsCat">
+            <h1 class="login-title">登录</h1>
         </div>
-        <div class="card card-md">
+        <div class="card card-md login-panel">
             <div class="card-body">
-                <h1 class="h2 text-center mb-4">登录</h1>
                 {{if .Error}}<div class="alert alert-danger" role="alert">{{.Error}}</div>{{end}}
                 <form method="post" action="/login" autocomplete="on">
                     <div class="mb-3">
@@ -28,7 +28,7 @@
                 </form>
             </div>
         </div>
-        {{with .Version}}<div class="text-center text-secondary small font-monospace mt-3">{{.}}</div>{{end}}
+        {{with .Version}}<div class="text-secondary small font-monospace mt-3">{{.}}</div>{{end}}
     </div>
 </div>
 </body>

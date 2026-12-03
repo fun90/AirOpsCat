@@ -4,7 +4,7 @@
         <form method="post" action="/admin/tags{{if .Tag.ID}}/{{.Tag.ID}}{{end}}" class="card">
             <input type="hidden" name="csrf" value="{{.CSRF}}">
             {{template "editReturnField" .}}
-            <div class="card-header"><h3 class="card-title">{{if .Tag.ID}}修改标签{{else}}新增标签{{end}}</h3></div>
+            <div class="card-header"><h2 class="card-title">{{if .Tag.ID}}修改标签{{else}}新增标签{{end}}</h2></div>
             <div class="card-body">
                 <div class="mb-3"><label class="form-label required" for="name">名称</label><input class="form-control" id="name" name="name" value="{{.Tag.Name}}" required maxlength="64"></div>
                 <div class="mb-3"><label class="form-label" for="description">说明</label><input class="form-control" id="description" name="description" value="{{.Tag.Description}}"></div>
@@ -14,7 +14,7 @@
         </form>
     </div>
     <div class="col-lg-8">
-        <div class="card">
+        <div class="card sheet">
             <div class="card-header">
                 <form method="get" class="d-flex gap-2 w-100" style="max-width: 360px">
                     <input type="search" name="q" value="{{.Q}}" class="form-control" placeholder="名称 / 说明" aria-label="搜索">

@@ -2,7 +2,7 @@
 {{define "content"}}
 {{with .Form}}
 {{if .ID}}
-<div class="card mb-3">
+<div class="card band mb-3">
     <div class="card-body d-flex flex-wrap align-items-center gap-2">
         <h2 class="node-hero-title text-break">{{.Name}}</h2>
         {{if eq .Type "1"}}<span class="badge bg-purple-lt">落地</span>{{else}}<span class="badge bg-blue-lt">代理</span>{{end}}
@@ -21,12 +21,12 @@
         <div class="card node-card-placements" id="placements-pane">
             {{$fo := false}}{{range $.Placements}}{{if .Failover}}{{$fo = true}}{{end}}{{end}}
             <div class="card-header">
-                <h3 class="card-title">部署位{{if $.Placements}}<span class="badge bg-secondary-lt ms-2">{{len $.Placements}}</span>{{end}}</h3>
+                <h2 class="card-title">部署位{{if $.Placements}}<span class="badge bg-secondary-lt ms-2">{{len $.Placements}}</span>{{end}}</h2>
                 {{if $fo}}<button class="btn btn-sm btn-link ms-auto p-0" form="placement-switch" name="placement" value="0" data-confirm="取消全部切走、恢复原始解析并立即执行 DNS 切换，确定？">全部回切</button>{{end}}
             </div>
             <div class="card-body">
                 {{range $p := $.Placements}}
-                <div class="placement-card position-relative border rounded p-2 mb-2{{if eq .Deployed 2}} bg-red-lt{{end}}" data-placement="{{.ID}}" data-server="{{.ServerID}}"{{with index $.NewHosts .ServerID}} data-new-name="{{.Name}}" data-new-domain="{{.DomainID}}"{{end}} data-name="{{.ServerName}}（{{.ServerIP}}）"{{if .Running}} data-running{{end}}{{with index $.DelTargets .ID}} data-staged-target="{{.}}"{{end}}>
+                <div class="placement-card position-relative p-2 mb-2{{if eq .Deployed 2}} bg-red-lt{{end}}" data-placement="{{.ID}}" data-server="{{.ServerID}}"{{with index $.NewHosts .ServerID}} data-new-name="{{.Name}}" data-new-domain="{{.DomainID}}"{{end}} data-name="{{.ServerName}}（{{.ServerIP}}）"{{if .Running}} data-running{{end}}{{with index $.DelTargets .ID}} data-staged-target="{{.}}"{{end}}>
                     {{if ne .Deployed 2}}
                     <button type="button" class="btn-close position-absolute top-0 end-0 m-2" aria-label="删除部署位 {{.ServerName}}" data-placement-remove></button>
                     <input type="hidden" name="del_placement" value="{{.ID}}" disabled data-del-id>
@@ -107,7 +107,7 @@
         </div>
 
         <div class="card node-card-inbound" id="inbound-pane">
-            <div class="card-header"><h3 class="card-title">协议与入站配置</h3></div>
+            <div class="card-header"><h2 class="card-title">协议与入站配置</h2></div>
             <div class="card-body">
                 <div class="edit-grid">
                     <div class="edit-span-qtr"><label class="form-label" for="type">类型</label>
@@ -128,7 +128,7 @@
 
                     <div class="edit-span-full" data-reality-sni{{if ne .Protocol "vless-reality"}} hidden{{end}}>
                         <div class="d-flex align-items-center justify-content-between mb-2"><label class="form-label mb-0" for="reality-sni">Reality SNI</label><a href="/admin/reality-sni" target="_blank" rel="noopener" class="small">管理候选域名</a></div>
-                        <div class="node-inline-bar"><select class="form-select" id="reality-sni"><option value="">选择启用的候选域名</option>{{range $.RealitySNIs}}<option value="{{.Domain}}">{{.Domain}}{{if .Note}} · {{.Note}}{{end}}</option>{{end}}</select><button type="button" class="btn btn-outline-primary text-nowrap" data-apply-reality-sni>应用域名</button></div>
+                        <div class="node-inline-bar"><select class="form-select" id="reality-sni"><option value="">选择启用的候选域名</option>{{range $.RealitySNIs}}<option value="{{.Domain}}">{{.Domain}}{{if .Note}}，{{.Note}}{{end}}</option>{{end}}</select><button type="button" class="btn btn-outline-primary text-nowrap" data-apply-reality-sni>应用域名</button></div>
                         <div class="form-hint">仅替换 SNI 与握手目标（443），保留密钥；保存节点后生效。</div>
                         <div class="small mt-1" role="status" data-reality-sni-status></div>
                     </div>
@@ -142,7 +142,7 @@
 
     <div class="node-col-side">
         <div class="card node-card-basic" id="basic-pane">
-            <div class="card-header"><h3 class="card-title">基本信息</h3></div>
+            <div class="card-header"><h2 class="card-title">基本信息</h2></div>
             <div class="card-body">
                 <div class="node-basic-grid">
                     <div class="node-basic-full"><label class="form-label required" for="name">名称</label>
@@ -161,7 +161,7 @@
 
         <div class="card node-card-tags" data-tag-picker>
             <div class="card-header">
-                <h3 class="card-title">标签</h3>
+                <h2 class="card-title">标签</h2>
                 <button type="button" class="btn btn-sm btn-outline-primary rounded-pill ms-auto" data-tag-new><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#plus"></use></svg>新标签</button>
             </div>
             <div class="card-body">
@@ -206,10 +206,10 @@
 <form id="placement-switch" method="post" action="/admin/nodes/{{.ID}}/switch"><input type="hidden" name="csrf" value="{{$.CSRF}}"></form>
 {{range $p := $.Placements}}{{if and (gt (len $.Placements) 1) .Running (ne .Deployed 2) (not .Failover) (index $.PlacementDomains .ID)}}
 <div class="modal fade" id="placement-away-{{.ID}}" tabindex="-1" aria-labelledby="placement-away-title-{{.ID}}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="/admin/nodes/{{$.Form.ID}}/switch"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="away" value="{{.ID}}">
-<div class="modal-header"><h5 class="modal-title" id="placement-away-title-{{.ID}}">切走 {{.ServerName}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+<div class="modal-header"><h2 class="modal-title" id="placement-away-title-{{.ID}}">切走 {{.ServerName}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
 <div class="modal-body"><p class="mb-3">只切走该部署位，其余部署位不变，并立即执行 DNS 切换。{{with index $.SwitchWarn .ID}}</p><p class="text-warning small">{{.}}{{end}}</p>
 <label class="form-label" for="away-target-{{.ID}}">指向它的域名切到</label>
-<select class="form-select" id="away-target-{{.ID}}" name="target_{{.ID}}">{{$picked := false}}{{range $.Placements}}{{if and (ne .ID $p.ID) .Running (ne .Deployed 2) (not .Disabled)}}{{$bad := false}}{{$n := 0}}{{range index $.ProbeStates .ID}}{{$n = 1}}{{if not .OK}}{{$bad = true}}{{end}}{{end}}{{if not $bad}}<option value="{{.ID}}"{{if not $picked}} selected{{$picked = true}}{{end}}>{{.ServerName}}（{{.ServerIP}}）{{if .Priority}} · 优先级 {{.Priority}}{{end}}{{if .Failover}} · 已切走{{end}}{{if eq $n 0}} · 未检测{{end}}</option>{{end}}{{end}}{{end}}</select>
+<select class="form-select" id="away-target-{{.ID}}" name="target_{{.ID}}">{{$picked := false}}{{range $.Placements}}{{if and (ne .ID $p.ID) .Running (ne .Deployed 2) (not .Disabled)}}{{$bad := false}}{{$n := 0}}{{range index $.ProbeStates .ID}}{{$n = 1}}{{if not .OK}}{{$bad = true}}{{end}}{{end}}{{if not $bad}}<option value="{{.ID}}"{{if not $picked}} selected{{$picked = true}}{{end}}>{{.ServerName}}（{{.ServerIP}}）{{if .Priority}}，优先级 {{.Priority}}{{end}}{{if .Failover}}，已切走{{end}}{{if eq $n 0}}，未检测{{end}}</option>{{end}}{{end}}{{end}}</select>
 <div class="form-hint mt-1">列出探测正常（或未检测）的部署位，默认按优先级；只把该部署位的域名 DNS 指向目标服务器</div></div>
 <div class="modal-footer"><button type="button" class="btn btn-link" data-bs-dismiss="modal">取消</button><button class="btn btn-danger">切走</button></div></form></div></div>
 {{end}}{{end}}
@@ -218,7 +218,7 @@
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="placement-delete-title">删除部署位</h5>
+                <h2 class="modal-title" id="placement-delete-title">删除部署位</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
             </div>
             <div class="modal-body">

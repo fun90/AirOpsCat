@@ -1,6 +1,6 @@
 {{define "actions"}}<form method="post" action="/admin/alerts/test" class="d-inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="btn btn-outline-primary" type="submit"><svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=3#send"></use></svg>测试通知</button></form>{{end}}
 {{define "content"}}
-<div class="card">
+<div class="card sheet">
   <div class="card-header"><form method="get" class="d-flex align-items-center gap-2 w-100" style="max-width: 560px" onchange="this.requestSubmit()">
     <select name="status" class="form-select w-auto flex-shrink-0" aria-label="状态"><option value="">全部</option><option value="ACTIVE"{{if eq .Status "ACTIVE"}} selected{{end}}>进行中</option><option value="ACKNOWLEDGED"{{if eq .Status "ACKNOWLEDGED"}} selected{{end}}>已确认</option><option value="RECOVERED"{{if eq .Status "RECOVERED"}} selected{{end}}>已恢复</option></select>
     <input type="search" name="q" value="{{.Q}}" class="form-control flex-fill min-w-0" placeholder="类型 / 资源 / 摘要" aria-label="搜索">
@@ -29,4 +29,4 @@
   <div class="card-footer d-flex">{{template "pager" .}}</div>
 </div>
 {{end}}
-{{define "alertStatus"}}{{if eq .Status "ACTIVE"}}<span class="badge bg-red-lt">进行中</span>{{else if eq .Status "ACKNOWLEDGED"}}<span class="badge bg-yellow-lt">已确认{{if .AckBy}} · {{.AckBy}}{{end}}</span>{{else}}<span class="badge bg-green-lt">已恢复</span>{{end}}{{end}}
+{{define "alertStatus"}}{{if eq .Status "ACTIVE"}}<span class="badge bg-red-lt">进行中</span>{{else if eq .Status "ACKNOWLEDGED"}}<span class="badge bg-yellow-lt">已确认{{if .AckBy}}：{{.AckBy}}{{end}}</span>{{else}}<span class="badge bg-green-lt">已恢复</span>{{end}}{{end}}

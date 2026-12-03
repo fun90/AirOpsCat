@@ -2,7 +2,7 @@
 
 ## 设计原则
 
-- 统一使用 `coss.com/ui` 视觉与交互体系：样式定义在 `web/static/css/coss.css`（设计令牌、栅格/工具类与基础组件），业务专属微调写在 `web/static/css/app.css`；交互原语由 `web/static/js/coss-ui.js` 提供，图标统一使用 `web/static/icons/lucide.svg`（Lucide SVG sprite）。新增模板类须已在样式表中定义，`web/assets_test.go` 会校验遗漏。
+- 统一使用 `coss.com/ui` 类名与交互体系，外观为 Ribbon 主题：亮色暖白纸面配青色信号，暗色蓝黑配琥珀信号，标题与大数字用 Instrument Sans、正文用 Figtree（自托管于 `web/static/fonts/`）；信号色只标当前位置、焦点与选中，主按钮保持品牌墨色。列表页外层用 `.card.sheet`（筛选托盘 + 全宽发丝线表格），汇总数字用 `.card.band` 读数带。样式定义在 `web/static/css/coss.css`（设计令牌、栅格/工具类与基础组件），业务专属微调写在 `web/static/css/app.css`；交互原语由 `web/static/js/coss-ui.js` 提供，图标统一使用 `web/static/icons/lucide.svg`（Lucide SVG sprite）。新增模板类须已在样式表中定义，`web/assets_test.go` 会校验遗漏。
 - 行内 `style` 仅用于运行时动态值（如标签颜色、进度条百分比）或一次性尺寸约束。
 - 不加多余的副标题、说明文字；靠布局表达。
 - PC 列表操作达到 5 个、移动端达到 2 个才使用下拉；移动端按 390px 检查换行与横向溢出，截图工具见 [本地验收](local-acceptance.md)。
