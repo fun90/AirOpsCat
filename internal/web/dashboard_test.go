@@ -66,7 +66,7 @@ func TestDashboardPage(t *testing.T) {
 	body := do(h, "GET", "/admin", nil, c, nil).Body.String()
 	unescaped := html.UnescapeString(body)
 	for _, want := range []string{
-		"运行情况", "1 部署位，1 服务器", "中国香港", "香港-1", "hk1.renew.example", "香港机", "203.0.113.1",
+		"运行情况", `<span class="sensitive"><span>1</span></span> 部署位，<span class="sensitive"><span>1</span></span> 服务器`, "中国香港", "香港-1", "hk1.renew.example", "香港机", "203.0.113.1",
 		`"from":"CN","to":"HK"`, `"from":"US","to":"HK"`,
 		"将到期账户", "4 小时后", "renew.example", "1 天后", "故障机不可达", "/admin/servers/2/edit", ">75.00<", "100.00", "25.00",
 	} {
@@ -88,10 +88,10 @@ func TestDashboardPage(t *testing.T) {
 	}
 	scaled := html.UnescapeString(do(h, "GET", "/admin", nil, c, nil).Body.String())
 	for _, want := range []string{
-		`20 <span class="dash-kpi-unit">账户</span>`, "50 连接", `>20</a> <span class="dash-kpi-unit">/ 20</span>`,
-		`>750.00<`, "1000.00", "250.00",
-		`"from":"CN","to":"HK","accounts":10,"connections":30`, `title="20 在线账户"`, `title="50 连接"`,
-		"1 部署位，1 服务器", "1 台上报",
+		`<span class="sensitive"><span>20</span></span> <span class="dash-kpi-unit">账户</span>`, `<span class="sensitive"><span>20</span></span></a> <span class="dash-kpi-unit">/ <span class="sensitive"><span>20</span></span></span>`,
+		`data-privacy-toggle`, `>750.00<`, `<span class="sensitive"><span>1</span></span> 台上报`, `<span><span class="sensitive"><span>50</span></span> 连接</span>`, "1000.00", "250.00",
+		`"from":"CN","to":"HK","accounts":10,"connections":30`, `title="在线账户"`, `</svg><span class="sensitive"><span>20</span></span></span>`, `</svg><span class="sensitive"><span>50</span></span></span>`,
+		`<span class="sensitive"><span>1</span></span> 部署位，<span class="sensitive"><span>1</span></span> 服务器`,
 	} {
 		if !strings.Contains(scaled, want) {
 			t.Errorf("倍数概览缺少 %q", want)
@@ -174,7 +174,7 @@ func TestDashboardLocalSnapshotFallback(t *testing.T) {
 
 	body := html.UnescapeString(do(h, "GET", "/admin", nil, c, nil).Body.String())
 	for _, want := range []string{
-		"2 部署位，3 服务器", "新加坡", "3 台上报", `12 <span class="dash-kpi-unit">账户</span>`, "<span>34 连接</span><span>22:10</span>",
+		`<span class="sensitive"><span>2</span></span> 部署位，<span class="sensitive"><span>3</span></span> 服务器`, "新加坡", `<span class="sensitive"><span>3</span></span> 台上报`, `<span class="sensitive"><span>12</span></span> <span class="dash-kpi-unit">账户</span>`, `<span><span class="sensitive"><span>34</span></span> 连接</span><span>22:10</span>`,
 		`"from":"CN","to":"SG"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -204,7 +204,7 @@ func TestDashboardLocalSnapshotFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	liveBody := html.UnescapeString(do(h, "GET", "/admin", nil, c, nil).Body.String())
-	if !strings.Contains(liveBody, "日本机") || strings.Contains(liveBody, "3 台上报") {
+	if !strings.Contains(liveBody, "日本机") || strings.Contains(liveBody, `<span class="sensitive"><span>3</span></span> 台上报`) {
 		t.Fatal("收到实时上报后应优先使用实时数据")
 	}
 }

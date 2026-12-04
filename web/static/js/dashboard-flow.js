@@ -55,6 +55,11 @@
     return `<svg class="coss-icon" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#${id}"></use></svg>`;
   }
 
+  // 敏感数据隐藏（html[data-privacy]，见 theme.js）开启时数字统一显示为 ****；切换时由 airops:privacy 事件触发重绘。
+  function num(v) {
+    return document.documentElement.hasAttribute('data-privacy') ? '****' : String(v);
+  }
+
   function truncText(str, max) {
     const segs = typeof Intl !== 'undefined' && Intl.Segmenter
       ? Array.from(new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(str), s => s.segment)
@@ -208,11 +213,11 @@
         const [x, y] = project(c.lon, c.lat);
         const g = svgEl('g', { class: 'dash-map-node', 'data-map-src': c.code });
         const title = svgEl('title', {});
-        title.textContent = `来源：${c.name} · ${c.accounts} 账户 · ${c.connections} 连接`;
+        title.textContent = `来源：${c.name} · ${num(c.accounts)} 账户 · ${num(c.connections)} 连接`;
         g.appendChild(title);
         g.appendChild(svgEl('circle', { class: 'dash-map-ring-src', cx: x.toFixed(1), cy: y.toFixed(1), r: (7.5 * inv).toFixed(2) }));
         g.appendChild(svgEl('circle', { class: 'dash-map-dot-src', cx: x.toFixed(1), cy: y.toFixed(1), r: (3.6 * inv).toFixed(2), style: `stroke-width:${(1.6 * inv).toFixed(2)}px` }));
-        const labelText = `${c.name} ${c.accounts}`;
+        const labelText = `${c.name} ${num(c.accounts)}`;
         const boxW = Math.max(40, labelText.length * 7.8 + 8) * inv;
         let lx = x;
         let ly = y + 17 * inv;
@@ -244,15 +249,15 @@
           'data-map-dst': c.code,
           role: 'button',
           tabindex: '0',
-          'aria-label': `查看 ${c.name} 部署位详情（${c.accounts} 账户，${c.connections} 连接）`
+          'aria-label': `查看 ${c.name} 部署位详情（${num(c.accounts)} 账户，${num(c.connections)} 连接）`
         });
         const title = svgEl('title', {});
-        title.textContent = `${c.name}（点击进入）：${c.placementCount} 部署位 · ${c.serverCount} 服务器 · ${c.accounts} 账户 · ${c.connections} 连接`;
+        title.textContent = `${c.name}（点击进入）：${num(c.placementCount)} 部署位 · ${num(c.serverCount)} 服务器 · ${num(c.accounts)} 账户 · ${num(c.connections)} 连接`;
         g.appendChild(title);
         g.appendChild(svgEl('circle', { class: 'dash-map-ring-dst', cx: x.toFixed(1), cy: y.toFixed(1), r: (10.5 * inv).toFixed(2), style: `stroke-width:${(1.1 * inv).toFixed(2)}px` }));
         g.appendChild(svgEl('circle', { class: 'dash-map-dot-dst', cx: x.toFixed(1), cy: y.toFixed(1), r: (5.2 * inv).toFixed(2), style: `stroke-width:${(2 * inv).toFixed(2)}px` }));
 
-        const labelText = `${c.name} · ${c.accounts}`;
+        const labelText = `${c.name} · ${num(c.accounts)}`;
         const boxW = Math.max(48, labelText.length * 8.2 + 14) * inv;
         const boxH = 19 * inv;
         let lx = x;
@@ -336,7 +341,7 @@
       mapView.hidden = true;
       drillView.hidden = false;
 
-      drillMeta.textContent = `${detail.placements.length} 部署位 · ${detail.servers.length} 服务器 · ${detail.country.accounts} 账户`;
+      drillMeta.textContent = `${num(detail.placements.length)} 部署位 · ${num(detail.servers.length)} 服务器 · ${num(detail.country.accounts)} 账户`;
       let activeBtn = null;
       switchBtns.forEach(btn => {
         const active = btn.dataset.switchCountry === code;
@@ -356,8 +361,8 @@
           <span class="dash-pill-dot" aria-hidden="true"></span>
           <span class="dash-pill-name">${esc(c.name)}</span>
           <span class="dash-flow-metrics">
-            <span class="dash-flow-metric" title="${c.accounts} 在线账户">${metricIcon('users')}${c.accounts}</span>
-            <span class="dash-flow-metric" title="${c.connections} 连接">${metricIcon('plug-connected')}${c.connections}</span>
+            <span class="dash-flow-metric" title="在线账户">${metricIcon('users')}${num(c.accounts)}</span>
+            <span class="dash-flow-metric" title="连接">${metricIcon('plug-connected')}${num(c.connections)}</span>
           </span>
           <span class="dash-flow-port-dot dash-flow-dot-src" aria-hidden="true"></span>
         </button>`).join('');
@@ -366,15 +371,15 @@
         const hostText = p.domain || 'IP 直连';
         const hostTitle = p.domainTitle || 'IP 直连';
         const portHTML = p.port ? `<span class="dash-flow-port font-monospace">:${p.port}</span>` : '';
-        const connText = p.connKnown ? String(p.connections) : '—';
+        const connText = p.connKnown ? num(p.connections) : '—';
         return `
         <div class="dash-card-placement" data-drill-placement="${esc(p.key)}">
           <a class="dash-flow-node-main text-reset text-decoration-none" href="${esc(p.editUrl)}">
             <div class="dash-flow-item-top">
               <span class="dash-flow-title text-truncate" title="${esc(p.subName)}">${esc(p.subName)}</span>
               <span class="dash-flow-metrics">
-                <span class="dash-flow-metric" title="${p.accounts} 在线账户">${metricIcon('users')}${p.accounts}</span>
-                <span class="dash-flow-metric" title="${p.connKnown ? `${p.connections} 连接` : '连接数未知'}">${metricIcon('plug-connected')}${connText}</span>
+                <span class="dash-flow-metric" title="在线账户">${metricIcon('users')}${num(p.accounts)}</span>
+                <span class="dash-flow-metric" title="${p.connKnown ? '连接' : '连接数未知'}">${metricIcon('plug-connected')}${connText}</span>
               </span>
             </div>
             <div class="dash-flow-item-sub">
@@ -401,8 +406,8 @@
           </div>
           <div class="dash-flow-item-sub"><span class="dash-flow-host font-monospace text-truncate">${esc(s.ip)}</span></div>
           <div class="dash-server-stats">
-            <span><span class="dash-server-stat-val">${s.accounts}</span>账户</span>
-            <span><span class="dash-server-stat-val">${s.connections}</span>连接</span>
+            <span><span class="dash-server-stat-val">${num(s.accounts)}</span>账户</span>
+            <span><span class="dash-server-stat-val">${num(s.connections)}</span>连接</span>
           </div>
         ${tagClose}`;
       }).join('');
@@ -547,7 +552,7 @@
         g.appendChild(svgEl('circle', { class: 'dash-mdot-ring', cx: x.toFixed(1), cy: y.toFixed(1), r: 9.5 }));
         g.appendChild(svgEl('circle', { class: 'dash-mdot-c-src', cx: x.toFixed(1), cy: y.toFixed(1), r: 4.8 }));
         const lbl = svgEl('text', { class: 'dash-mdot-lbl', x: x.toFixed(1), y: (y - 12).toFixed(1), 'text-anchor': 'middle' });
-        lbl.textContent = `${c.name} ${c.accounts}`;
+        lbl.textContent = `${c.name} ${num(c.accounts)}`;
         g.appendChild(lbl);
         nodesG.appendChild(g);
       }
@@ -579,7 +584,7 @@
         const lbl = svgEl('text', { class: 'dash-mdot-lbl', x: x.toFixed(1), y: (y + 18).toFixed(1), 'text-anchor': 'middle' });
         lbl.textContent = shortName;
         const sub = svgEl('text', { class: 'dash-mdot-lbl-sub', x: x.toFixed(1), y: (y + 29).toFixed(1), 'text-anchor': 'middle' });
-        sub.textContent = `${s.accounts} 账户`;
+        sub.textContent = `${num(s.accounts)} 账户`;
         g.appendChild(lbl);
         g.appendChild(sub);
         nodesG.appendChild(g);
@@ -649,7 +654,7 @@
         const srv = serverByIP.get(p.serverIp);
         const host = p.domain || 'IP 直连';
         const port = p.port ? `:${p.port}` : '';
-        const conns = p.connKnown ? `${p.connections} 连接` : '连接数未知';
+        const conns = p.connKnown ? `${num(p.connections)} 连接` : '连接数未知';
         const srcs = (p.clientCountries || []).map(c => clientName.get(c) || c).join('、');
         panel.innerHTML = `
           <div class="dash-mdot-detail-head">
@@ -659,7 +664,7 @@
           </div>
           <div class="dash-mdot-detail-sub">
             <span class="font-monospace text-truncate">${esc(host + port)}</span>
-            <span>${p.accounts} 账户 · ${conns}</span>
+            <span>${num(p.accounts)} 账户 · ${conns}</span>
           </div>
           <div class="dash-mdot-detail-sub">
             ${srcs ? `<span>来源：${esc(srcs)}</span>` : ''}
@@ -676,7 +681,7 @@
           </div>
           <div class="dash-mdot-detail-sub">
             <span class="font-monospace">${esc(s.ip)}</span>
-            <span>${s.accounts} 账户 · ${s.connections} 连接 · ${activePlacements.size} 个在线部署位</span>
+            <span>${num(s.accounts)} 账户 · ${num(s.connections)} 连接 · ${num(activePlacements.size)} 个在线部署位</span>
           </div>`;
       } else if (mobileSelect.type === 'client') {
         const c = detail.clientCountries.find(x => x.code === mobileSelect.id);
@@ -687,7 +692,7 @@
             <span class="dash-flow-title text-truncate">${esc(c.name)}</span>
           </div>
           <div class="dash-mdot-detail-sub">
-            <span>${c.accounts} 账户 · ${c.connections} 连接 · 连入 ${activePlacements.size} 个部署位 / ${activeServers.size} 台服务器</span>
+            <span>${num(c.accounts)} 账户 · ${num(c.connections)} 连接 · 连入 ${num(activePlacements.size)} 个部署位 / ${num(activeServers.size)} 台服务器</span>
           </div>`;
       }
     }
@@ -960,9 +965,25 @@
     }
     window.addEventListener('resize', scheduleDrillDraw);
 
+    // 切换敏感数据隐藏后重绘地图与当前下钻视图，保留选中与锁定状态。
+    const onPrivacy = () => {
+      renderWorldMap();
+      applyMapFocus();
+      if (!currentCountry) return;
+      const keepSelect = mobileSelect;
+      const keepLock = drillLockClient;
+      openCountry(currentCountry);
+      mobileSelect = keepSelect;
+      drillLockClient = keepLock;
+      applyMobileSelect(topo.details[currentCountry]);
+      applyDrillFocus();
+    };
+    document.addEventListener('airops:privacy', onPrivacy);
+
     renderWorldMap();
 
     return () => {
+      document.removeEventListener('airops:privacy', onPrivacy);
       if (rafId) cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
       window.removeEventListener('resize', scheduleDrillDraw);

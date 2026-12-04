@@ -78,4 +78,5 @@ window.AirOpsPage = (() => {
     }
   };
 })();
+if (window.AirOpsPrivacySync) window.AirOpsPage.register(window.AirOpsPrivacySync);
 window.AirOpsPage.load(document).catch(() => {});

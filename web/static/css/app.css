@@ -1319,3 +1319,17 @@ form:has(> .form-actions, > * > .form-actions) :is(input, select, textarea, butt
 @media (max-width: 767.98px) {
     .deploy-job-servers:not(:empty) { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--coss-border); }
 }
+
+/* 概览敏感数据隐藏：html[data-privacy] 由 theme.js 在样式前设置，避免数字闪现。 */
+.privacy-icon-hide,
+html[data-privacy] .privacy-icon-show { display: none; }
+html[data-privacy] .privacy-icon-hide { display: inline-block; }
+html[data-privacy] .sensitive > span { display: none; }
+html[data-privacy] .sensitive::after {
+    content: "****";
+    display: inline-block;
+    color: var(--coss-muted-foreground);
+    letter-spacing: 0.04em;
+    /* 星号字形偏上，下移使其与相邻单位文字视觉对齐 */
+    transform: translateY(0.2em);
+}
