@@ -44,7 +44,8 @@ fi
 # 端口被上一轮 go run 的本地实例占用时替换它；其他进程占用则停止
 port=${listen##*:}
 for pid in $(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null); do
-	cmd=$(ps -o comm= -p "$pid")
+	# comm 在 Linux 上只有进程名（不含 go-build 路径），取 args 的首段才是完整可执行路径
+	cmd=$(ps -o args= -p "$pid" | awk '{print $1}')
 	[[ "$cmd" == */go-build*/airopscat ]] || { echo "端口 $port 被其他进程占用：$cmd" >&2; exit 1; }
 	kill "$pid"; while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
 	echo "已停止旧的本地实例 $pid"
