@@ -94,6 +94,12 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
     if (name === 'renewal-receipt') {
       body = html(name, accountRenewContent().replace('<form class="modal-content"', '<form data-renew-receipt-form class="modal-content"') + renewalReceipt);
     }
+    if (name === 'records') {
+      const editing = url.searchParams.has('edit');
+      body = html(name, `<div class="page-body"><table><tbody><tr><td><a href="?edit=1">测试记录</a><a href="/admin/accounts/1/edit">关联账户</a></td></tr></tbody></table>
+<div class="modal" tabindex="-1" data-form-modal ${editing ? 'data-form-open' : ''}><div class="modal-dialog"><form class="modal-content">
+<div class="modal-body"><input id="record-name"></div><div class="modal-footer"><button type="button" data-bs-dismiss="modal">取消</button></div></form></div></div></div>`);
+    }
     if (name === 'changed') body = body.replace('/static/css/app.css', '/static/css/app.css?v=changed');
     if (name === 'slow') setTimeout(() => res.end(body), 900);
     else res.end(body);
@@ -261,6 +267,21 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
         }`);
         assert.deepEqual(result, [1, true]);
       }
+    });
+    await t.test('从记录列表打开编辑弹窗时，页面快照不遮挡表单，焦点留在弹窗内', async () => {
+      await open('/admin/records');
+      await evaluate(`window.transitions = 0;
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (...args) => { window.transitions++; return start(...args); };
+        document.querySelector('a[href="?edit=1"]').click()`);
+      await waitFor(`document.querySelector('.modal.show')`);
+      assert.equal(await evaluate('window.transitions'), 0);
+      assert.equal(await evaluate('document.activeElement.id'), 'record-name');
+      await evaluate(`document.querySelector('[data-bs-dismiss="modal"]').click()`);
+      await waitFor(`!document.querySelector('.modal-backdrop') && !location.search`);
+      await click('/admin/records?page=2');
+      await waitFor(`location.search === '?page=2'`);
+      assert.equal(await evaluate('window.transitions'), 1);
     });
     await t.test('HTTP 错误和资源版本变化回退整页导航', async () => {
       for (const name of ['failed', 'changed']) {

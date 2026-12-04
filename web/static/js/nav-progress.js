@@ -260,6 +260,8 @@ async function navigate(url, restoreEntry, link) {
     // 后退前进时 location 已是目标地址，旧页面路径以已渲染的 route 为准
     const oldPath = new URL(route, location.href).pathname;
     const samePage = nextURL.pathname === oldPath;
+    // 自动打开的弹窗自带入场动画；页面过渡的列表行和顶栏快照会盖在弹窗上方。
+    const opensFormModal = !!nextPage.querySelector('.modal[data-form-open]');
     const seq = ++navSeq;
     const swap = () => {
       // 过渡被跳过或被新导航取代时，回调仍会执行：只让最新一次导航落地
@@ -287,14 +289,14 @@ async function navigate(url, restoreEntry, link) {
       window.AirOpsPage.mount();
       window.AirOpsMotion?.initPillGroups(nextPage, { animate: false });
       window.AirOpsMotion?.handoffPills(pillSnap, nextPage, nextURL.pathname);
-      if (!restoreFocus(focusTarget, nextPage)) {
+      if (!opensFormModal && !restoreFocus(focusTarget, nextPage)) {
         const heading = nextPage.querySelector('.page-title');
         if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({ preventScroll: true }); }
       }
       scrollToPage(nextURL, restoreEntry === undefined ? null : positions.get(entry));
     };
 
-    if (typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
+    if (opensFormModal || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
       cleanupTransition?.();
       activeTransition?.skipTransition();
       swap();
