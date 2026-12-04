@@ -41,6 +41,9 @@ func TestBindingPageListAndEdit(t *testing.T) {
 	if os.Getenv("BINDING_SHOT") != "" {
 		os.WriteFile(os.Getenv("BINDING_SHOT")+"edit.html", []byte(body), 0o644)
 	}
+	if !strings.Contains(body, `href="/admin/accounts/7/bindings?from=edit" class="btn btn-icon btn-ghost-secondary page-back"`) {
+		t.Fatal("弹窗返回按钮应指向带来源的订阅定制列表")
+	}
 	// 编辑或新增保存后，无论入口都停留在该定制的编辑表单。
 	csrf := a.CSRFToken(c.Value)
 	for _, tc := range []struct{ from, binding, placement, back, wantEdit string }{

@@ -33,7 +33,7 @@ func TestFormModalNavigation(t *testing.T) {
 			assertRedirect(t, do(h, "GET", list+"/new?back="+url.QueryEscape("/admin?msg=旧提示"), nil, cookie, nil), list+"?done=%2Fadmin&new=1")
 			assertRedirect(t, do(h, "GET", list+"/new?back="+url.QueryEscape("https://evil.example/admin"), nil, cookie, nil), list+"?new=1")
 			w := do(h, "GET", list+"?new=1&done="+url.QueryEscape("/admin"), nil, cookie, nil)
-			assertFormModal(t, w, http.StatusOK, list, list+"?done=%2Fadmin&new=1")
+			assertFormModal(t, w, http.StatusOK, list, list+"?done=%2Fadmin&new=1", "/admin")
 			if !strings.Contains(w.Body.String(), `name="done" value="/admin"`) {
 				t.Fatal("弹窗应携带跨页来源")
 			}
@@ -55,7 +55,7 @@ func TestFormModalNavigation(t *testing.T) {
 	// 校验失败：在提交时的筛选列表上重开弹窗，地址栏改回规范地址
 	form := url.Values{"csrf": {csrf}, "list": {source + "&edit=7"}, "transaction_date": {"2026-10-20T12:00:00"}, "type": {"0"}, "amount": {"1.234"}}
 	w := do(h, "POST", "/admin/transactions/7", form, cookie, nil)
-	assertFormModal(t, w, http.StatusUnprocessableEntity, source, "/admin/transactions?edit=7&q=%E6%B5%8B%E8%AF%95&start_date=")
+	assertFormModal(t, w, http.StatusUnprocessableEntity, source, "/admin/transactions?edit=7&q=%E6%B5%8B%E8%AF%95&start_date=", source)
 	if !strings.Contains(w.Body.String(), `value="1.234"`) || !strings.Contains(w.Body.String(), "测试收入") {
 		t.Fatal("校验失败应回显输入并保留筛选列表")
 	}
@@ -72,7 +72,7 @@ func TestFormModalNavigation(t *testing.T) {
 
 	// 用户密码校验失败时不回显
 	w = do(h, "POST", "/admin/users", url.Values{"csrf": {csrf}, "list": {"/admin/users?q=x"}, "email": {"bad"}, "password": {"secret-pass-123"}}, cookie, nil)
-	assertFormModal(t, w, http.StatusUnprocessableEntity, "/admin/users?q=x", "/admin/users?new=1&q=x")
+	assertFormModal(t, w, http.StatusUnprocessableEntity, "/admin/users?q=x", "/admin/users?new=1&q=x", "/admin/users?q=x")
 	if strings.Contains(w.Body.String(), "secret-pass-123") {
 		t.Fatal("校验失败不应回显密码")
 	}
@@ -96,12 +96,15 @@ func assertRedirectNotice(t *testing.T, w *httptest.ResponseRecorder, target str
 	}
 }
 
-func assertFormModal(t *testing.T, w *httptest.ResponseRecorder, status int, list, modal string) {
+func assertFormModal(t *testing.T, w *httptest.ResponseRecorder, status int, list, modal, back string) {
 	t.Helper()
 	body := w.Body.String()
 	if w.Code != status || !strings.Contains(body, `name="list" value="`+html.EscapeString(adminPageURL(list).String())+`"`) ||
 		!strings.Contains(body, `data-form-open data-form-url="`+html.EscapeString(modal)+`"`) {
 		t.Fatalf("状态 %d，弹窗应自动打开，列表 %q，地址 %q", w.Code, list, modal)
+	}
+	if !strings.Contains(body, `href="`+html.EscapeString(back)+`" class="btn btn-icon btn-ghost-secondary page-back"`) {
+		t.Errorf("弹窗返回按钮应指向 %q", back)
 	}
 }
 

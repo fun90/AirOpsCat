@@ -50,6 +50,7 @@
 ### 弹窗编辑
 
 - **结构**：标准列表页，页头主操作用 `formModalNew`，`content` 末尾用 `formModalOpen` + 字段 + `formModalClose` 组成表单弹窗。两列字段加 `Wide`（宽版约 720px），字段栅格同简单编辑页；单列字段用默认宽度。
+- **返回**：弹窗标题左侧的箭头返回当前列表，保留筛选和分页；从其他页面带 `done` 进入时返回该来源页。
 - **地址**：名称链接（或「编辑」行操作）指向 `withQuery $.ListURL "edit" .ID`，新增为 `?new=1`；列表地址保留筛选与分页。旧的 `/new`、`/{id}/edit` 地址跳转到对应弹窗（`redirectLegacyForm`）。其他页面进入新增时带 `done=<来源>`，保存后回到来源。
 - **服务端**：列表处理器读 `edit` / `new` 装载表单，交给 `formModalData`；表单提交携带 `list`（所在列表地址）和可选的 `done`。校验失败以 422 在 `modalListRequest` 还原的列表上重新渲染并自动打开弹窗，保留输入，密码与 Token 不回显；成功用 `redirectModalSaved` 跳回。
 - **前端**：`form-modal.js` 自动打开带 `data-form-open` 的弹窗，并把地址栏换成 `data-form-url`；关闭后去掉 `edit`、`new`、`done`。

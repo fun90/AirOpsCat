@@ -13,9 +13,10 @@
      Wide（两列字段时用宽版）、NoAutofill（关闭浏览器自动填充）。formModalClose 参数：New（新增时主按钮为「创建」）。
      formModalNew 是页头「+ 新增 X」：参数 ID、Label、Page、Editing（弹窗当前是编辑表单时改为链接到 ?new=1）。 */}}
 {{define "formModalNew"}}{{if .Editing}}<a href="{{withQuery .Page.ListURL "new" "1"}}" class="btn btn-primary">{{else}}<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#{{.ID}}">{{end}}<svg class="coss-icon me-1" aria-hidden="true"><use href="/static/icons/lucide.svg?v=4#plus"></use></svg>{{.Label}}{{if .Editing}}</a>{{else}}</button>{{end}}{{end}}
+{{define "formModalHeader"}}<div class="modal-header gap-2">{{template "backLink" .Back}}<h2 class="modal-title me-auto text-truncate" id="{{.ID}}Title">{{.Title}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>{{end}}
 {{define "formModalOpen"}}{{$p := .Page}}<div class="modal fade" id="{{.ID}}" tabindex="-1" aria-labelledby="{{.ID}}Title" aria-hidden="true" data-form-modal{{if $p.ModalOpen}} data-form-open data-form-url="{{$p.ModalURL}}"{{end}}><div class="modal-dialog modal-dialog-centered{{if .Wide}} modal-wide{{end}}"><form method="post" action="{{.Action}}" class="modal-content"{{if .NoAutofill}} autocomplete="off"{{end}}>
 <input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="list" value="{{$p.ListURL}}">{{with $p.Done}}<input type="hidden" name="done" value="{{.}}">{{end}}
-<div class="modal-header"><h2 class="modal-title" id="{{.ID}}Title">{{.Title}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+{{template "formModalHeader" (dict "ID" .ID "Title" .Title "Back" (or $p.Done $p.ListURL))}}
 <div class="modal-body">{{with $p.FormErr}}<div class="alert alert-danger" role="alert">{{.}}</div>{{end}}{{end}}
 {{define "formModalClose"}}</div>
 <div class="modal-footer"><button type="button" class="btn btn-link" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">{{if .New}}创建{{else}}保存{{end}}</button></div>
