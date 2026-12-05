@@ -92,7 +92,16 @@ if [[ -f $work/jail.local ]]; then
   if [[ -f $jail ]]; then cp -p "$jail" "$work/old-jail"; fi
   install -m 0644 "$work/filter.conf" "$filter"
   install -m 0644 "$work/jail.local" "$jail"
-  if ! { fail2ban-client -t && systemctl enable --now fail2ban && fail2ban-client reload && fail2ban-client status airopscat-reality; } >&2; then
+  wait_fail2ban() {
+    local attempt
+    for ((attempt=0; attempt<20; attempt++)); do
+      if fail2ban-client ping >/dev/null 2>&1; then return 0; fi
+      sleep 1
+    done
+    journalctl -u fail2ban -n 12 --no-pager -o cat >&2
+    return 1
+  }
+  if ! { fail2ban-client -t && systemctl enable --now fail2ban && wait_fail2ban && fail2ban-client reload && fail2ban-client status airopscat-reality; } >&2; then
     if [[ -f $work/old-filter ]]; then mv "$work/old-filter" "$filter"; else rm -f "$filter"; fi
     if [[ -f $work/old-jail ]]; then mv "$work/old-jail" "$jail"; else rm -f "$jail"; fi
     if systemctl is-active --quiet fail2ban; then fail2ban-client reload >&2; fi
