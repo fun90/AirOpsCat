@@ -74,6 +74,20 @@ systemctl enable --now airopscat-scan-guard.service
 if [[ -f $work/jail.local ]]; then
   filter=/etc/fail2ban/filter.d/airopscat-reality.conf
   jail=/etc/fail2ban/jail.d/airopscat-reality.local
+  # Debian 的内置 sshd jail 可能仍指向缺失的 auth.log。只在检测到这个错误时改用 journal。
+  if ! fail2ban-client -t > "$work/fail2ban-check" 2>&1; then
+    if grep -Fq 'Have not found any log file for sshd jail' "$work/fail2ban-check" && /usr/bin/python3 -c 'from systemd import journal'; then
+      printf '[sshd]\nbackend = systemd\n' > "$work/journal.local"
+      install -m 0644 "$work/journal.local" /etc/fail2ban/jail.d/99-airopscat-sshd-journal.local
+      if ! fail2ban-client -t >&2; then
+        rm -f /etc/fail2ban/jail.d/99-airopscat-sshd-journal.local
+        exit 1
+      fi
+    else
+      cat "$work/fail2ban-check" >&2
+      exit 1
+    fi
+  fi
   if [[ -f $filter ]]; then cp -p "$filter" "$work/old-filter"; fi
   if [[ -f $jail ]]; then cp -p "$jail" "$work/old-jail"; fi
   install -m 0644 "$work/filter.conf" "$filter"
