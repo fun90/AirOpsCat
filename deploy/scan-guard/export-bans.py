@@ -39,7 +39,7 @@ try:
     gid = grp.getgrnam("airopscat").gr_gid
 except KeyError:
     gid = 0
-with tempfile.NamedTemporaryFile(mode="w", dir="/run", prefix=".airopscat-scan-", delete=False) as out:
+with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir="/run", prefix=".airopscat-scan-", delete=False) as out:
     try:
         os.fchown(out.fileno(), 0, gid)
         os.fchmod(out.fileno(), 0o640)
