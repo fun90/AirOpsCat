@@ -53,7 +53,7 @@ type probeSource struct {
 }
 
 // probeGuard 的两张表分别限制待判定来源和已封禁来源的内存占用。
-func probeGuard(next http.Handler, now func() time.Time) http.Handler {
+func probeGuard(next http.Handler, now func() time.Time, onBan func(netip.Addr)) http.Handler {
 	type bucket struct {
 		entries map[netip.Addr]*list.Element
 		order   list.List
@@ -68,21 +68,21 @@ func probeGuard(next http.Handler, now func() time.Time) http.Handler {
 		b.entries[s.ip] = b.order.PushBack(s)
 	}
 	var mu sync.Mutex
-	blocked := func(ip netip.Addr, probe bool) bool {
+	blocked := func(ip netip.Addr, probe bool) (deny, newBan bool) {
 		if !ip.IsValid() {
-			return false
+			return false, false
 		}
 		mu.Lock()
 		defer mu.Unlock()
 		t := now()
 		if e := banned.entries[ip]; e != nil {
 			if t.Before(e.Value.(*probeSource).until) {
-				return true
+				return true, false
 			}
 			remove(&banned, e)
 		}
 		if !probe {
-			return false
+			return false, false
 		}
 		e := pending.entries[ip]
 		if e != nil && !t.Before(e.Value.(*probeSource).until) {
@@ -91,19 +91,23 @@ func probeGuard(next http.Handler, now func() time.Time) http.Handler {
 		}
 		if e == nil {
 			insert(&pending, &probeSource{ip: ip, hits: 1, until: t.Add(2 * time.Minute)})
-			return false
+			return false, false
 		}
 		s := e.Value.(*probeSource)
 		s.hits++
 		if s.hits < 3 {
-			return false
+			return false, false
 		}
 		remove(&pending, e)
 		insert(&banned, &probeSource{ip: ip, until: t.Add(time.Hour)})
-		return true
+		return true, true
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if blocked(scanClient(r), sensitiveProbe(r.URL.Path)) {
+		ip := scanClient(r)
+		if deny, newBan := blocked(ip, sensitiveProbe(r.URL.Path)); deny {
+			if newBan && onBan != nil {
+				onBan(ip)
+			}
 			http.Error(w, "访问受限", http.StatusForbidden)
 			return
 		}

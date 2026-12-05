@@ -165,6 +165,7 @@ func (s *Server) initTasks() {
 		"server-monitor":    {Name: "服务器指标采集（CPU/内存/磁盘/网速）", Interval: monitorInterval, Run: s.collectMonitor},
 		"server-vnstat":     {Name: "服务器月流量采集（vnstat）", Interval: vnstatInterval, Run: s.collectVnstat},
 		"placement-probe":   {Name: "部署位国内连通检测（TCP/UDP）", Interval: probeInterval, Run: s.probePlacements},
+		"scan-ban-alerts":   {Name: "扫描封禁通知", Interval: 2 * time.Minute, Run: s.notifyScanBans},
 		"alert-scan":        {Name: "告警扫描（流量超额）", Interval: 5 * time.Minute, Run: s.scanAlerts},
 		"expiring-alert":    {Name: "到期提醒", Daily: true, DailyHour: 12, Run: s.scanExpiringAlerts},
 		"ip-overlap-digest": {Name: "超限每日摘要", Interval: 24 * time.Hour, Run: s.ipOverlapDigest},

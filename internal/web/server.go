@@ -53,6 +53,7 @@ type Server struct {
 	probeLoad           func(string) ([]byte, error) // 测试可注入探测程序；生产使用内嵌产物
 	pages               map[string]*template.Template
 	static              *staticSet
+	scanBanState        scanAlerts
 	introStatic         *introStaticCache
 
 	deployQ *deployQueue // 后台部署任务队列
@@ -158,7 +159,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/admin", s.requireRole("ADMIN", admin))
 	mux.Handle("/admin/", s.requireRole("ADMIN", admin))
 
-	return recoverer(securityHeaders(probeGuard(sameOrigin(compressResponses(mux)), time.Now)))
+	return recoverer(securityHeaders(probeGuard(sameOrigin(compressResponses(mux)), time.Now, s.recordHTTPBan)))
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

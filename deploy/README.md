@@ -38,6 +38,8 @@ AirOpsCat HTTP 服务对 `.env`、`.git`、WordPress 后台等敏感探测进行
 
 主机有 VLESS + REALITY 入站时，脚本按当前 sing-box 配置生成 Fail2ban 规则。默认同一来源在 2 分钟内累计 8 次明确的 REALITY 无效连接或 VLESS 未知 UUID 后，封禁其访问这些入站 TCP 端口 1 小时。普通断连、超时和无明确日志事件的流量不计入。入站标签、端口或日志路径有变更时重新运行脚本。用 `fail2ban-client status airopscat-reality` 查看状态。
 
+在「系统配置 → Bark 通知」填好服务地址和设备 Key 后，AirOpsCat 每两分钟把这一轮新发现的封禁合并为一条 Bark 通知，列出来源 IP、触发规则和服务器。控制台敏感路径直接记录，端口扫描与 REALITY 由控制端采集封禁快照。升级后需在控制端与受管主机重新运行扫描防护安装脚本，安装每 30 秒刷新一次的快照定时器。AirOpsCat 首次读取某台主机时会汇报仍在生效的封禁，重启后可能再次汇报。
+
 ### 订阅模板与周期任务
 
 订阅模板的目录入口为控制台配置 `airopscat.config.templates.dir`；空值使用进程工作目录下的 `./config`。实际读取 `<目录>/subscription-go/`，单个文件不存在时使用内置模板。导入时丢弃旧 Java 模板目录配置，避免把 Qute 模板当作 Go 模板；不支持 `AIROPSCAT_TEMPLATES_DIR`。

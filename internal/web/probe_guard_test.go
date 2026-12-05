@@ -9,7 +9,7 @@ import (
 
 func TestSensitiveProbeBan(t *testing.T) {
 	now := time.Now()
-	h := probeGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }), func() time.Time { return now })
+	h := probeGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }), func() time.Time { return now }, nil)
 	request := func(peer, forwarded, path string) int {
 		r := httptest.NewRequest("GET", path, nil)
 		r.RemoteAddr = peer

@@ -8,6 +8,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 exec 9>/run/airopscat-scan-guard.lock
 flock -x -w 30 9
+export DEBIAN_FRONTEND=noninteractive
+apt_opts=(-o Acquire::Retries=0 -o Acquire::http::Timeout=8 -o Acquire::https::Timeout=8 -o DPkg::Lock::Timeout=30)
+install_packages() {
+  if ! apt-get "${apt_opts[@]}" install -y "$@" >&2; then
+    apt-get "${apt_opts[@]}" update -q >&2
+    apt-get "${apt_opts[@]}" install -y "$@" >&2
+  fi
+}
+command -v python3 >/dev/null || install_packages python3
 ports=$(sshd -T | awk '$1 == "port" {print $2}')
 # 包含 socket activation 或端口映射下当前实际接收管理连接的本地端口。
 if [[ -n ${SSH_CONNECTION:-} ]]; then read -r _ _ _ local_port <<< "$SSH_CONNECTION"; ports+=$'\n'"$local_port"; fi
@@ -41,14 +50,7 @@ fi
 packages=()
 command -v nft >/dev/null || packages+=(nftables)
 if [[ -f $work/jail.local ]] && ! command -v fail2ban-client >/dev/null; then packages+=(fail2ban); fi
-if (( ${#packages[@]} )); then
-  export DEBIAN_FRONTEND=noninteractive
-  apt_opts=(-o Acquire::Retries=0 -o Acquire::http::Timeout=8 -o Acquire::https::Timeout=8 -o DPkg::Lock::Timeout=30)
-  if ! apt-get "${apt_opts[@]}" install -y "${packages[@]}" >&2; then
-    apt-get "${apt_opts[@]}" update -q >&2
-    apt-get "${apt_opts[@]}" install -y "${packages[@]}" >&2
-  fi
-fi
+if (( ${#packages[@]} )); then install_packages "${packages[@]}"; fi
 # 通过单个事务替换自有表，不清空 INPUT 链或第三方规则。
 if nft list table inet airopscat_scan >/dev/null 2>&1; then echo 'delete table inet airopscat_scan' > "$work/apply"; else : > "$work/apply"; fi
 cat "$work/ports.nft" >> "$work/apply"
@@ -112,3 +114,26 @@ elif [[ -f /etc/fail2ban/jail.d/airopscat-reality.local ]]; then
   rm -f /etc/fail2ban/jail.d/airopscat-reality.local
   fail2ban-client reload
 fi
+exporter=/usr/local/libexec/airopscat-export-scan-bans
+install -D -m 0755 "$base/export-bans.py" "$exporter"
+cat > /etc/systemd/system/airopscat-export-scan-bans.service <<'UNIT'
+[Unit]
+Description=AirOpsCat 封禁状态快照
+After=airopscat-scan-guard.service fail2ban.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/airopscat-export-scan-bans
+UNIT
+cat > /etc/systemd/system/airopscat-export-scan-bans.timer <<'UNIT'
+[Unit]
+Description=定期刷新 AirOpsCat 封禁状态
+[Timer]
+OnActiveSec=10s
+OnUnitActiveSec=30s
+AccuracySec=5s
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl start airopscat-export-scan-bans.service
+systemctl enable --now airopscat-export-scan-bans.timer
