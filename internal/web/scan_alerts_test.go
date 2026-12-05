@@ -2,16 +2,22 @@ package web
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/fun90/airopscat/internal/notify"
+	"github.com/fun90/airopscat/internal/store"
+	"golang.org/x/crypto/ssh"
 )
 
 func TestScanBarkBatchesNewBans(t *testing.T) {
@@ -32,15 +38,18 @@ func TestScanBarkBatchesNewBans(t *testing.T) {
 	}
 	input := []byte(fmt.Sprintf(`{"time":%d,"bans":{"端口扫描":["192.0.2.21"],"VLESS + REALITY":["2001:db8::22"]}}`, time.Now().Unix()))
 	for i := 0; i < 2; i++ {
-		if err := s.scanBanState.update(1, "节点", input); err != nil {
+		if err := s.scanBanState.update(1, "甲节点", input); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := s.scanBanState.update(2, "乙节点", input); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.sendScanBatch(context.Background(), notify.Config{URL: bark.URL, DeviceKey: "key"}); err != nil {
 		t.Fatal(err)
 	}
 	body := <-received
-	for _, want := range []string{"3 条", "敏感路径", "192.0.2.20", "端口扫描", "192.0.2.21", "VLESS + REALITY", "2001:db8::22"} {
+	for _, want := range []string{"3 组", "敏感路径", "192.0.2.20", "端口扫描", "192.0.2.21", "VLESS + REALITY", "2001:db8::22 · 乙节点、甲节点"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("缺少 %q：%s", want, body)
 		}
@@ -50,10 +59,41 @@ func TestScanBarkBatchesNewBans(t *testing.T) {
 func TestScanBanQueueRespectsLocalNotificationsDisabled(t *testing.T) {
 	s := &Server{NotifyDisabled: true}
 	s.recordHTTPBan(netip.MustParseAddr("192.0.2.23"))
-	if s.scanBanState.pending.count != 0 {
+	if len(s.scanBanState.pending.order) != 0 {
 		t.Fatal("本地禁用通知时不应入队")
 	}
 	if err := s.notifyScanBans(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLocalScanAssetMatchesUniqueSSHHostKey(t *testing.T) {
+	dir := t.TempDir()
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ssh.NewPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ssh_host_ed25519_key.pub"), ssh.MarshalAuthorizedKey(key), 0644); err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := ssh.FingerprintSHA256(key)
+	targets := []*store.SSHTarget{{ID: 2, HostKey: "other"}, {ID: 16, HostKey: fingerprint}}
+	if id := localScanAsset(targets, dir); id != 16 {
+		t.Fatalf("找不到控制端对应资产，得到 %d", id)
+	}
+	if id := localScanAsset(append(targets, &store.SSHTarget{ID: 17, HostKey: fingerprint}), dir); id != 0 {
+		t.Fatalf("指纹重复时不得跳过资产，得到 %d", id)
+	}
+}
+
+func TestScanCollectionAndDigestIntervals(t *testing.T) {
+	s := &Server{}
+	s.initTasks()
+	if s.Tasks["scan-ban-collect"].Interval != 2*time.Minute || s.Tasks["scan-ban-alerts"].Interval != 15*time.Minute {
+		t.Fatal("采集和通知必须独立排期")
 	}
 }

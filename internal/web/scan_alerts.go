@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/fun90/airopscat/internal/notify"
 	"github.com/fun90/airopscat/internal/store"
+	"golang.org/x/crypto/ssh"
 )
 
 const scanBanFile = "/run/airopscat-scan-bans.json"
@@ -30,15 +33,28 @@ type scanBan struct {
 	ip   netip.Addr
 }
 type scanBatch struct {
-	count    int
-	examples []string
+	entries map[scanBan]map[string]struct{}
+	order   []scanBan
+	omitted int
 }
 
+const scanBatchLimit = 4096
+
 func (b *scanBatch) add(host string, ban scanBan) {
-	b.count++
-	if len(b.examples) < 8 {
-		b.examples = append(b.examples, fmt.Sprintf("%s · %s · %s", host, ban.kind, ban.ip))
+	hosts := b.entries[ban]
+	if hosts == nil {
+		if len(b.order) >= scanBatchLimit {
+			b.omitted++
+			return
+		}
+		if b.entries == nil {
+			b.entries = make(map[scanBan]map[string]struct{})
+		}
+		hosts = make(map[string]struct{})
+		b.entries[ban] = hosts
+		b.order = append(b.order, ban)
 	}
+	hosts[host] = struct{}{}
 }
 
 func (s *Server) recordHTTPBan(ip netip.Addr) {
@@ -50,7 +66,7 @@ func (s *Server) recordHTTPBan(ip netip.Addr) {
 	s.scanBanState.pending.add("控制台", scanBan{"敏感路径", ip})
 }
 
-func (s *Server) notifyScanBans(ctx context.Context) error {
+func (s *Server) collectScanBans(ctx context.Context) error {
 	cfg, err := s.barkConfig(ctx)
 	if err != nil {
 		return err
@@ -63,18 +79,25 @@ func (s *Server) notifyScanBans(ctx context.Context) error {
 		scan.hosts = make(map[int64]map[scanBan]struct{})
 	}
 	var readErrors []error
-	if content, err := os.ReadFile(scanBanFile); err == nil {
-		if err = scan.update(0, "控制端", content); err != nil {
-			readErrors = append(readErrors, err)
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		readErrors = append(readErrors, err)
-	}
 	targets, err := s.scanBanTargets(ctx)
 	if err != nil {
 		readErrors = append(readErrors, err)
 	}
+	localID := localScanAsset(targets, "/etc/ssh")
+	localRead := false
+	if content, err := os.ReadFile(scanBanFile); err == nil {
+		if err = scan.update(localID, "控制端", content); err != nil {
+			readErrors = append(readErrors, err)
+		} else {
+			localRead = true
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		readErrors = append(readErrors, err)
+	}
 	for _, target := range targets {
+		if localRead && target.ID == localID {
+			continue
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -82,7 +105,41 @@ func (s *Server) notifyScanBans(ctx context.Context) error {
 			readErrors = append(readErrors, fmt.Errorf("服务器 %d 读取封禁快照失败：%w", target.ID, err))
 		}
 	}
-	return errors.Join(append(readErrors, s.sendScanBatch(ctx, cfg))...)
+	return errors.Join(readErrors...)
+}
+
+// 用 SSH 主机公钥确认本机对应的资产，不依赖公网地址或机器名。
+func localScanAsset(targets []*store.SSHTarget, dir string) int64 {
+	paths, _ := filepath.Glob(filepath.Join(dir, "ssh_host_*_key.pub"))
+	fingerprints := make(map[string]struct{}, len(paths))
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		key, _, _, _, err := ssh.ParseAuthorizedKey(data)
+		if err == nil {
+			fingerprints[ssh.FingerprintSHA256(key)] = struct{}{}
+		}
+	}
+	var id int64
+	for _, target := range targets {
+		if _, match := fingerprints[target.HostKey]; match {
+			if id != 0 {
+				return 0 // 无法唯一归属，继续独立采集各资产。
+			}
+			id = target.ID
+		}
+	}
+	return id
+}
+
+func (s *Server) notifyScanBans(ctx context.Context) error {
+	cfg, err := s.barkConfig(ctx)
+	if err != nil || cfg.URL == "" || cfg.DeviceKey == "" {
+		return err
+	}
+	return s.sendScanBatch(ctx, cfg)
 }
 
 func (s *Server) scanBanTargets(ctx context.Context) ([]*store.SSHTarget, error) {
@@ -184,22 +241,40 @@ func (s *Server) sendScanBatch(ctx context.Context, cfg notify.Config) error {
 	batch := scan.pending
 	scan.pending = scanBatch{}
 	scan.mu.Unlock()
-	if batch.count == 0 {
+	if len(batch.order) == 0 {
 		return nil
 	}
-	body := strings.Join(batch.examples, "\n")
-	if extra := batch.count - len(batch.examples); extra > 0 {
-		body += fmt.Sprintf("\n另有 %d 条封禁", extra)
+	var lines []string
+	for _, ban := range batch.order[:min(8, len(batch.order))] {
+		hosts := make([]string, 0, len(batch.entries[ban]))
+		for host := range batch.entries[ban] {
+			hosts = append(hosts, host)
+		}
+		sort.Strings(hosts)
+		label := strings.Join(hosts[:min(4, len(hosts))], "、")
+		if len(hosts) > 4 {
+			label += fmt.Sprintf("等 %d 台", len(hosts))
+		}
+		lines = append(lines, fmt.Sprintf("%s · %s · %s", ban.kind, ban.ip, label))
+	}
+	if extra := len(batch.order) - len(lines); extra > 0 {
+		lines = append(lines, fmt.Sprintf("另有 %d 组封禁", extra))
+	}
+	if batch.omitted > 0 {
+		lines = append(lines, fmt.Sprintf("另有 %d 次事件超过摘要容量", batch.omitted))
 	}
 	client := notify.Client{Config: func(context.Context) (notify.Config, error) { return cfg, nil }}
-	err := client.Send(ctx, notify.Message{Title: fmt.Sprintf("AirOpsCat 扫描封禁 · %d 条", batch.count), Body: body, Level: "active"})
+	err := client.Send(ctx, notify.Message{Title: fmt.Sprintf("AirOpsCat 扫描封禁摘要 · %d 组", len(batch.order)), Body: strings.Join(lines, "\n"), Level: "active"})
 	if err != nil {
 		scan.mu.Lock()
-		batch.count += scan.pending.count
-		batch.examples = append(batch.examples, scan.pending.examples...)
-		batch.examples = batch.examples[:min(8, len(batch.examples))]
+		defer scan.mu.Unlock()
+		batch.omitted += scan.pending.omitted
+		for _, ban := range scan.pending.order {
+			for host := range scan.pending.entries[ban] {
+				batch.add(host, ban)
+			}
+		}
 		scan.pending = batch
-		scan.mu.Unlock()
 	}
 	return err
 }
