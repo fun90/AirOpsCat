@@ -40,9 +40,6 @@ func TestServerAndTagFlows(t *testing.T) {
 	if r := post("/admin/servers", good); r.StatusCode != http.StatusSeeOther {
 		t.Fatalf("创建: %d", r.StatusCode)
 	}
-	if idle := body("/admin/servers/idle"); !strings.Contains(idle, "hk-1") || !strings.Contains(idle, "29.33") {
-		t.Fatal("下线建议应列出服务器并按年价折算月成本")
-	}
 	var enc string
 	var price int64
 	var bwd string

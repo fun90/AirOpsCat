@@ -12,7 +12,6 @@ import { spawn } from 'node:child_process';
 const MOBILE_ALL_PATHS = [
   '/admin',
   '/admin/servers',
-  '/admin/servers/idle',
   '/admin/nodes',
   '/admin/accounts',
   '/admin/users',

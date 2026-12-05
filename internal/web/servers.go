@@ -130,7 +130,6 @@ func (s *Server) serverRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /admin/servers/new", func(w http.ResponseWriter, r *http.Request) {
 		s.serverFormPage(w, r, http.StatusOK, "新增服务器", defaultServerForm(), map[string]string{})
 	})
-	m.HandleFunc("GET /admin/servers/idle", s.serverIdle)
 	m.HandleFunc("GET /admin/servers/{id}/edit", s.serverEdit)
 	m.HandleFunc("POST /admin/servers", s.serverSave)
 	m.HandleFunc("POST /admin/servers/{id}", s.serverSave)
@@ -337,19 +336,6 @@ func (s *Server) serverList(w http.ResponseWriter, r *http.Request) {
 	}
 	d["Tabs"] = statusTabs(r.URL.Query(), "filter", defs)
 	s.render(w, "servers", http.StatusOK, d)
-}
-
-func (s *Server) serverIdle(w http.ResponseWriter, r *http.Request) {
-	now := time.Now().In(store.Shanghai)
-	list, err := store.IdleServers(r.Context(), s.DB, now)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	d := s.pageData(r, "下线建议", "servers")
-	d["List"], d["Today"], d["Soon"] = list, now.Format("2006-01-02"), now.AddDate(0, 0, 15).Format("2006-01-02")
-	editPageNavigation(d, r, "/admin/servers")
-	s.render(w, "server_idle", http.StatusOK, d)
 }
 
 func (s *Server) serverEdit(w http.ResponseWriter, r *http.Request) {
