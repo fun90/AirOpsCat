@@ -1,0 +1,31 @@
+# 保留既有防火墙规则，封禁仅影响新的 TCP 连接。
+table inet airopscat_scan {
+  set ssh_ports { type inet_service; elements = { SSH_PORTS }; }
+  set seen4 { type ipv4_addr . inet_service; flags dynamic,timeout; timeout 2m; size 65536; }
+  set seen6 { type ipv6_addr . inet_service; flags dynamic,timeout; timeout 2m; size 65536; }
+  set rate4 { type ipv4_addr; flags dynamic,timeout; timeout 2m; size 32768; }
+  set rate6 { type ipv6_addr; flags dynamic,timeout; timeout 2m; size 32768; }
+  set ban4 { type ipv4_addr; flags dynamic,timeout; timeout 1h; size 32768; }
+  set ban6 { type ipv6_addr; flags dynamic,timeout; timeout 1h; size 32768; }
+
+  chain watch {
+    # 已有监听套接字的业务端口不计入扫描，同一来源重复探测同一端口只计一次。
+    socket wildcard 0 return
+    socket wildcard 1 return
+    ip saddr . tcp dport @seen4 return
+    ip6 saddr . tcp dport @seen6 return
+    meta nfproto ipv4 add @seen4 { ip saddr . tcp dport } update @rate4 { ip saddr limit rate over 1/minute burst 4 packets } add @ban4 { ip saddr } counter drop
+    meta nfproto ipv6 add @seen6 { ip6 saddr . tcp dport } update @rate6 { ip6 saddr limit rate over 1/minute burst 4 packets } add @ban6 { ip6 saddr } counter drop
+  }
+  chain input {
+    type filter hook input priority -5; policy accept;
+    iifname "lo" return
+    ct state established,related return
+    tcp dport @ssh_ports return
+    tcp flags & (syn | ack | rst | fin) != syn return
+    meta l4proto != tcp return
+    ip saddr @ban4 counter drop
+    ip6 saddr @ban6 counter drop
+    tcp dport { 23, 135, 139, 445, 1433, 2375, 3306, 3389, 5432, 5900, 6379, 9200, 11211, 27017 } jump watch
+  }
+}

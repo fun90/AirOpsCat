@@ -19,7 +19,7 @@ import (
 )
 
 // startSSHServer 起一个进程内 SSH 服务器（密码 pw），exec 请求记录命令；`cat > path` 把 stdin 存入 files。
-func startSSHServer(t *testing.T) (port int, files map[string]string, cmds *[]string, hostKey ssh.Signer) {
+func startSSHServer(t *testing.T, configure ...func(*ssh.ServerConfig)) (port int, files map[string]string, cmds *[]string, hostKey ssh.Signer) {
 	t.Helper()
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	hostKey, _ = ssh.NewSignerFromKey(priv)
@@ -29,6 +29,9 @@ func startSSHServer(t *testing.T) (port int, files map[string]string, cmds *[]st
 		}
 		return nil, errors.New("denied")
 	}}
+	for _, apply := range configure {
+		apply(cfg)
+	}
 	cfg.AddHostKey(hostKey)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

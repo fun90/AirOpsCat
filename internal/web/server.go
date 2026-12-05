@@ -158,7 +158,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/admin", s.requireRole("ADMIN", admin))
 	mux.Handle("/admin/", s.requireRole("ADMIN", admin))
 
-	return recoverer(securityHeaders(sameOrigin(compressResponses(mux))))
+	return recoverer(securityHeaders(probeGuard(sameOrigin(compressResponses(mux)), time.Now)))
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

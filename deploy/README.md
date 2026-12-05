@@ -16,6 +16,28 @@
 
 两个二进制均使用 `CGO_ENABLED=0`、`-tags timetzdata` 构建，内嵌时区数据和 Linux amd64/arm64 原生端口探测程序。CI 和发布构建先运行 `go generate ./internal/probeassets` 生成探测产物，再使用 `go.mod` 中的 Go 版本执行 `go vet ./...`、`go test ./...`；CI 另运行安装器自检查。手动构建控制端前也必须执行该生成命令；未生成时仍可运行不依赖真实产物的单元测试，但实际探测会明确报告准备失败。发布 workflow 仅允许 `v*` tag push，进一步要求 tag 精确匹配 `vX.Y.Z`，且 tag commit 是远端 `release/go` 分支的祖先；只有 `fun90/AirOpsCat` 的发布 job 获得 `contents: write`。`workflow_dispatch` 只构建和上传 Actions artifacts，不创建 Release。
 
+### 将密码资产迁移为 SSH 密钥登录
+
+在控制端加载与服务相同的 `AIROPSCAT_DB` 和 `AIROPSCAT_SECRET_KEY` 后，使用有权读取私钥并写入数据库的服务账户运行：
+
+```sh
+airopscat harden-ssh /path/to/management_ed25519
+```
+
+命令逐台处理受管资产，也可以在私钥路径后附加服务器 ID。外部服务器和已标记 `KEY` 的记录直接跳过。每台服务器可单独指定无口令管理私钥。控制端仅向服务器追加公钥，逐台验证新连接后才启用密钥强制认证。请勿在迁移期间编辑这些资产的 SSH 凭据。后续运行会替换 `authorized_keys` 的运维脚本时，需保留管理公钥。
+
+远端流程适用于使用默认 `ssh.service`、OpenSSH 配置包含 `sshd_config.d/*.conf`、支持 APT 与 systemd journal 的 Debian/Ubuntu 主机。登录账户须为 root 或可免交互执行 sudo。带 `Match` 条件的配置会报告待人工审核。若主机已有 Fail2ban、nftables 和 Python journal 模块，迁移会同时启用 SSH 封禁规则，默认同一来源 10 分钟内累计 5 次失败后封禁 SSH 端口 1 小时。可在远端用 `fail2ban-client status sshd` 查看状态。
+
+命令重载 sshd 后从新连接验证认证方式，再将加密私钥写回原服务器记录。远端在 90 秒内没有收到新连接确认时恢复 SSH 配置。单台失败会报告服务器 ID 并继续，进程最终返回非零状态。保留迁移私钥可用同一命令重试，包括远端配置已生效、数据库尚未写回的情况。
+
+### 扫描自动封禁
+
+AirOpsCat HTTP 服务对 `.env`、`.git`、WordPress 后台等敏感探测进行计数。同一公网 IP 在 2 分钟内命中 3 次后，封禁其访问本应用 1 小时。计数和封禁存于进程内存。反向代理应与应用运行在同一主机，由 Nginx 用 `$proxy_add_x_forwarded_for` 追加实际客户端地址，且应用端口不对公网开放。
+
+在 Debian/Ubuntu 主机上以 root 运行 `bash deploy/scan-guard/install.sh` 启用主机级防护。也可在控制端加载服务环境后运行 `airopscat scan-guard deploy/scan-guard [服务器 ID]`，使用已验证的 SSH 主机指纹与密钥凭据，逐台部署到启用的受管服务器。脚本安装独立 nftables 表，跳过 SSH、已建立连接、已有监听的探测端口，对同一 IP 连续访问多个未监听的高风险 TCP 端口自动封禁 1 小时。用 `nft list table inet airopscat_scan` 查看计数及封禁。单个端口和 UDP 探测不计入。
+
+主机有 VLESS + REALITY 入站时，脚本按当前 sing-box 配置生成 Fail2ban 规则。默认同一来源在 2 分钟内累计 8 次明确的 REALITY 无效连接或 VLESS 未知 UUID 后，封禁其访问这些入站 TCP 端口 1 小时。普通断连、超时和无明确日志事件的流量不计入。入站标签、端口或日志路径有变更时重新运行脚本。用 `fail2ban-client status airopscat-reality` 查看状态。
+
 ### 订阅模板与周期任务
 
 订阅模板的目录入口为控制台配置 `airopscat.config.templates.dir`；空值使用进程工作目录下的 `./config`。实际读取 `<目录>/subscription-go/`，单个文件不存在时使用内置模板。导入时丢弃旧 Java 模板目录配置，避免把 Qute 模板当作 Go 模板；不支持 `AIROPSCAT_TEMPLATES_DIR`。

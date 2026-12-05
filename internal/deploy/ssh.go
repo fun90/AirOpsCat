@@ -144,6 +144,40 @@ func (d *Deployer) dialSSH(ctx context.Context, t *store.SSHTarget) (Remote, err
 	if err != nil {
 		return nil, err
 	}
+	return d.connectSSH(ctx, t, []ssh.AuthMethod{auth})
+}
+
+// verifyKeyOnly 在新连接中优先探测密码和交互式认证。回调只记录服务端提供的方法。
+func (d *Deployer) verifyKeyOnly(ctx context.Context, t *store.SSHTarget) (Remote, error) {
+	secret, err := d.Cipher.Decrypt(t.Auth)
+	if err != nil {
+		return nil, err
+	}
+	signer, err := ssh.ParsePrivateKey([]byte(secret))
+	if err != nil {
+		return nil, err
+	}
+	var offeredPassword, usedKey bool
+	rejected := errors.New("服务端仍允许密码或交互式认证")
+	auth := []ssh.AuthMethod{
+		ssh.PasswordCallback(func() (string, error) { offeredPassword = true; return "", rejected }),
+		ssh.KeyboardInteractive(func(string, string, []string, []bool) ([]string, error) { offeredPassword = true; return nil, rejected }),
+		ssh.PublicKeysCallback(func() ([]ssh.Signer, error) { usedKey = true; return []ssh.Signer{signer}, nil }),
+	}
+	r, err := d.connectSSH(ctx, t, auth)
+	if offeredPassword || (err == nil && !usedKey) {
+		if r != nil {
+			r.Close()
+		}
+		return nil, errors.New("服务端未强制密钥认证")
+	}
+	return r, err
+}
+
+func (d *Deployer) connectSSH(ctx context.Context, t *store.SSHTarget, auth []ssh.AuthMethod) (Remote, error) {
+	if OutboundDisabled {
+		return nil, errors.New("已禁用外发连接（AIROPSCAT_OUTBOUND_DISABLED=1）")
+	}
 	user, port := t.Username, t.Port
 	if user == "" {
 		user = "root"
@@ -159,7 +193,7 @@ func (d *Deployer) dialSSH(ctx context.Context, t *store.SSHTarget) (Remote, err
 	var hkErr error // 握手错误会被 ssh 包重新包装，单独保存以便 errors.Is 判断
 	cfg := &ssh.ClientConfig{
 		User: user,
-		Auth: []ssh.AuthMethod{auth},
+		Auth: auth,
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
 			hkErr = d.verifyHostKey(dctx, t, ssh.FingerprintSHA256(key))
 			return hkErr

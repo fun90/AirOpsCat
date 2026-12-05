@@ -1,0 +1,4 @@
+[Definition]
+datepattern = ^%%z %%Y-%%m-%%d %%H:%%M:%%S
+failregex = ^\s*ERROR\s+\[\d+ [^\]\s]+\] inbound/vless\[(?:REALITY_TAGS)\]: process connection from \[?<ADDR>\]?:\d+: (?:TLS handshake: REALITY: processed invalid connection|unknown UUID: [0-9a-fA-F-]{36})\s*$
+ignoreregex =

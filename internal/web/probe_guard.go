@@ -1,0 +1,112 @@
+package web
+
+import (
+	"container/list"
+	"net"
+	"net/http"
+	"net/netip"
+	"path"
+	"strings"
+	"sync"
+	"time"
+)
+
+// 仅计入本应用没有提供、常被用来探测凭据或第三方后台的入口。
+func sensitiveProbe(urlPath string) bool {
+	for _, part := range strings.Split(strings.ToLower(path.Clean(urlPath)), "/") {
+		switch part {
+		case ".git", ".svn", ".env", "wp-admin", "wp-login.php", "phpmyadmin", "xmlrpc.php":
+			return true
+		}
+		if strings.HasPrefix(part, ".env.") {
+			return true
+		}
+	}
+	return false
+}
+
+func scanClient(r *http.Request) netip.Addr {
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return netip.Addr{}
+	}
+	addr, _ := netip.ParseAddr(peer)
+	addr = addr.Unmap()
+	if addr.IsLoopback() { // 本机 Nginx 追加的最后一个地址，不接受外部请求自报的前缀。
+		forwarded := r.Header.Get("X-Forwarded-For")
+		if i := strings.LastIndexByte(forwarded, ','); i >= 0 {
+			forwarded = forwarded[i+1:]
+		}
+		addr, _ = netip.ParseAddr(strings.TrimSpace(forwarded))
+		addr = addr.Unmap()
+	}
+	if !addr.IsGlobalUnicast() || addr.IsPrivate() {
+		return netip.Addr{}
+	}
+	return addr
+}
+
+type probeSource struct {
+	ip    netip.Addr
+	hits  int
+	until time.Time
+}
+
+// probeGuard 的两张表分别限制待判定来源和已封禁来源的内存占用。
+func probeGuard(next http.Handler, now func() time.Time) http.Handler {
+	type bucket struct {
+		entries map[netip.Addr]*list.Element
+		order   list.List
+	}
+	pending := bucket{entries: make(map[netip.Addr]*list.Element)}
+	banned := bucket{entries: make(map[netip.Addr]*list.Element)}
+	remove := func(b *bucket, e *list.Element) { delete(b.entries, e.Value.(*probeSource).ip); b.order.Remove(e) }
+	insert := func(b *bucket, s *probeSource) {
+		if b.order.Len() >= 32768 {
+			remove(b, b.order.Front())
+		}
+		b.entries[s.ip] = b.order.PushBack(s)
+	}
+	var mu sync.Mutex
+	blocked := func(ip netip.Addr, probe bool) bool {
+		if !ip.IsValid() {
+			return false
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		t := now()
+		if e := banned.entries[ip]; e != nil {
+			if t.Before(e.Value.(*probeSource).until) {
+				return true
+			}
+			remove(&banned, e)
+		}
+		if !probe {
+			return false
+		}
+		e := pending.entries[ip]
+		if e != nil && !t.Before(e.Value.(*probeSource).until) {
+			remove(&pending, e)
+			e = nil
+		}
+		if e == nil {
+			insert(&pending, &probeSource{ip: ip, hits: 1, until: t.Add(2 * time.Minute)})
+			return false
+		}
+		s := e.Value.(*probeSource)
+		s.hits++
+		if s.hits < 3 {
+			return false
+		}
+		remove(&pending, e)
+		insert(&banned, &probeSource{ip: ip, until: t.Add(time.Hour)})
+		return true
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if blocked(scanClient(r), sensitiveProbe(r.URL.Path)) {
+			http.Error(w, "访问受限", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

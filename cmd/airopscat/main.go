@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -49,6 +50,41 @@ func run() error {
 	defer stop()
 
 	dbPath := env("AIROPSCAT_DB", "/var/lib/airopscat/airopscat.db")
+	if len(os.Args) > 1 && (os.Args[1] == "harden-ssh" || os.Args[1] == "scan-guard") {
+		if len(os.Args) < 3 || len(os.Args) > 4 {
+			return errors.New("用法：airopscat harden-ssh <SSH 私钥文件> [服务器 ID] 或 airopscat scan-guard <防护文件目录> [服务器 ID]")
+		}
+		var ids []int64
+		if len(os.Args) == 4 {
+			id, err := strconv.ParseInt(os.Args[3], 10, 64)
+			if err != nil || id <= 0 {
+				return errors.New("服务器 ID 无效")
+			}
+			ids = append(ids, id)
+		}
+		if os.Getenv("AIROPSCAT_OUTBOUND_DISABLED") == "1" {
+			return errors.New("已禁用外发连接")
+		}
+		field, err := crypto.New(crypto.DeriveKey(secret, "field"))
+		if err != nil {
+			return err
+		}
+		db, err := store.OpenExisting(ctx, dbPath)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		d := deploy.NewDeployer(db, field, nil)
+		d.CommandTimeout = 5 * time.Minute
+		if os.Args[1] == "scan-guard" {
+			return d.InstallScanGuard(ctx, os.Args[2], os.Stdout, ids...)
+		}
+		key, err := os.ReadFile(os.Args[2])
+		if err != nil {
+			return err
+		}
+		return d.HardenSSH(ctx, string(key), os.Stdout, ids...)
+	}
 	db, err := store.Open(ctx, dbPath)
 	if err != nil {
 		return err
