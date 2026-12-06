@@ -12,7 +12,7 @@
 
 ## 本地启动
 
-需要 Go 1.27.3 或更新版本。CI 与正式发行构建统一从 `go.mod` 读取 Go 版本。首次启动使用环境变量设置管理员；敏感值不要提交到 Git。
+使用 `go.mod` 指定的 Go 版本。首次启动使用环境变量设置管理员，密钥需要持久保存。
 
 ```bash
 export AIROPSCAT_SECRET_KEY="$(openssl rand -base64 48)"
@@ -42,16 +42,15 @@ go run ./cmd/airopscat
 | `AIROPSCAT_NOTIFY_DISABLED=1` | 禁止全部 Bark 外发，含测试通知 |
 | `AIROPSCAT_TASKS_DISABLED=1` | 禁止启动后台 ticker，供隔离验收；管理页手动执行仍可用 |
 
-系统配置只展示实际使用的选项，缺失项在启动时补齐，旧数据库的其他键不删除。任务周期固定；备份保留天数、日志保留天数等参数在系统配置中修改。
+密钥和任务开关的配置入口见 [运行配置](cmd/airopscat/main.go) 与 [正式安装](deploy/README.md)。
 
 ## 开发与发布
 
+日常检查由 [CI 工作流](.github/workflows/ci.yml) 定义。本机构建含探测器的版本可运行：
+
 ```bash
-go vet ./...
-go test ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o airopscat ./cmd/airopscat
+go generate ./internal/probeassets
+go build ./cmd/airopscat
 ```
 
-正式代码位于 `release/go`。安装、更新与 GitHub 发布见 [部署说明](deploy/README.md)。迁移见 [迁移与回滚](docs/migration.md)，上线门槛与实测结果见 [验收记录](docs/acceptance.md)。
-
-过往实现及历史设计保留在 Git 历史中，发布树仅包含当前运行所需内容。
+安装、更新与 GitHub 发布见 [部署说明](deploy/README.md)。迁移见 [迁移与回滚](docs/migration.md)，实测结果见 [验收记录](docs/acceptance.md)。

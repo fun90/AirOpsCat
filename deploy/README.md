@@ -2,19 +2,13 @@
 
 ## Go 正式安装与发布
 
-正式资产仓库为 `fun90/AirOpsCat`。需要 Linux、systemd、root，以及 Bash、curl、OpenSSL、tar、sha256sum、flock、iproute2（`ss`）、shadow-utils（`useradd`/`groupadd`）和常规 GNU 工具。安装器仅接受完整版本 `v1.2.3` 或 `1.2.3`，不接受 `latest`、预发布后缀或其他下载地址。
+正式资产位于 `fun90/AirOpsCat`。安装需要 Linux、systemd、root，以及 Bash、curl、OpenSSL、tar、sha256sum、flock、iproute2（`ss`）、shadow-utils（`useradd`/`groupadd`）和常规 GNU 工具。
 
-发布资产：
+### 发布与远程安装
 
-| 文件 | 内容 |
-| --- | --- |
-| `airopscat-linux-amd64.tar.gz` | 唯一普通文件 `airopscat-linux-amd64` |
-| `airopscat-linux-arm64.tar.gz` | 唯一普通文件 `airopscat-linux-arm64` |
-| `airopscat.service` | 与本版本对应的 systemd 单元 |
-| `install.sh` | 安装器 |
-| `checksums.txt` | 上述四个文件的 SHA-256 |
+按当前发行号选择 `vX.Y.Z`，在获授权的 `release/go` 提交上创建并推送带注释的 tag。用 `gh run list --workflow release.yml --branch vX.Y.Z` 定位工作流，确认成功后用 `gh release view vX.Y.Z` 查看正式资产。该工作流对 tag 的提交调用 CI，在打包和校验和检查通过后创建 Release。手动运行工作流用于检查构建产物。
 
-两个二进制均使用 `CGO_ENABLED=0`、`-tags timetzdata` 构建，内嵌时区数据和 Linux amd64/arm64 原生端口探测程序。CI 和发布构建先运行 `go generate ./internal/probeassets` 生成探测产物，再使用 `go.mod` 中的 Go 版本执行 `go vet ./...`、`go test ./...`；CI 另运行安装器自检查。手动构建控制端前也必须执行该生成命令；未生成时仍可运行不依赖真实产物的单元测试，但实际探测会明确报告准备失败。发布 workflow 仅允许 `v*` tag push，进一步要求 tag 精确匹配 `vX.Y.Z`，且 tag commit 是远端 `release/go` 分支的祖先；只有 `fun90/AirOpsCat` 的发布 job 获得 `contents: write`。`workflow_dispatch` 只构建和上传 Actions artifacts，不创建 Release。
+远程升级选择实际已发布的版本，确认生产目标和维护窗口后运行 `AIROPSCAT_DEPLOY_HOST=<SSH目标> bash deploy/deploy-version.sh vX.Y.Z`。目标需要 root SSH 权限。脚本使用检出的安装器，执行后检查 systemd、健康端点和运行版本。标准路径、手动安装与恢复见下文。
 
 ### 将密码资产迁移为 SSH 密钥登录
 
@@ -32,7 +26,7 @@ airopscat harden-ssh /path/to/management_ed25519
 
 ### 扫描自动封禁
 
-AirOpsCat HTTP 服务通过路径片段判断敏感探测。默认覆盖配置和密钥（如 `.env`、`.env.*`、`.aws`、`.vscode`、`id_ed25519`、`docker-compose.yml`）、版本库（`.git`、`.svn`、`.hg`）、常见数据库备份（`backup.sql`、`database.sql`）、第三方后台与 Webshell（WordPress、phpMyAdmin、Adminer、`eval-stdin.php`）、及常见框架或设备漏洞入口（`cgi-bin`、`boaform/admin`、`autodiscover/autodiscover.xml`、`debug/pprof`、`actuator/*`、`nacos/v1`、`druid/index.html`）。规则可在「系统配置 → 监控与告警 → 控制台敏感路径」（`airopscat.security.sensitive-paths`）查看与增删，保存即生效，留空表示关闭检测；内置防自锁校验，禁止配置会拦截正常入口的规则。登录、管理 API、订阅备注、健康检查和证书验证入口按正常路径处理。同一公网 IP 在 2 分钟内命中 3 次后，封禁其访问本应用 1 小时。计数和封禁存于进程内存。反向代理应与应用运行在同一主机，由 Nginx 用 `$proxy_add_x_forwarded_for` 追加实际客户端地址，且应用端口不对公网开放。
+在控制台「系统配置 → 监控与告警 → 控制台敏感路径」维护敏感路径规则。反向代理与应用部署在同一主机时，用 Nginx 的 `$proxy_add_x_forwarded_for` 追加实际客户端地址，并限制应用端口只供本机访问。
 
 在 Debian/Ubuntu 主机上以 root 运行 `bash deploy/scan-guard/install.sh` 启用主机级防护。也可在控制端加载服务环境后运行 `airopscat scan-guard deploy/scan-guard [服务器 ID]`，使用已验证的 SSH 主机指纹与密钥凭据，逐台部署到启用的受管服务器。脚本安装独立 nftables 表，跳过 SSH、已建立连接、已有监听的探测端口，对同一 IP 连续访问多个未监听的高风险 TCP 端口自动封禁 1 小时。用 `nft list table inet airopscat_scan` 查看计数及封禁。单个端口和 UDP 探测不计入。
 
@@ -60,7 +54,7 @@ Hysteria2/AnyTLS 的客户端 SNI 取节点字段 `$node.sni`，不再读入站 
 
 维护脚本 `12-monitor-agent.sh` 安装独立的 `airopscat-monitor-agent.service`，入口与落地服务器均可使用。先部署支持 `/api/open/monitor-report` 的中心版本，再从维护脚本页选择单台服务器安装。中心为该服务器生成独立 Token，只在数据库保存 SHA-256 摘要；安装时凭据通过私有临时文件传输，节点配置 `/etc/airopscat/monitor.env` 权限为 `0600`。重新安装会轮换 Token，旧 Token 立即失效；若安装失败需重新执行，不能继续依赖旧 agent。
 
-agent 使用 Python 标准库，每 10 秒读取 `/proc` 中的 CPU、内存和网卡累计计数并通过 HTTPS 上报；中心根据运行时间与累计计数差值计算速率。首次采样、主机重启、计数重置和超过 30 秒的采样间隔只重建基线。网卡排除口径与原 SSH 采集一致。agent 每 5 分钟读取已安装的 `vnstat` 月流量，不以临时累计计数替代月流量；未安装 `vnstat` 时仍可采集其他指标。
+主机监控速率以相邻有效采样的累计计数差计算，首次样本、中断或重启后需要重新建立基线。中心根据服务器的流量重置日汇总 vnstat 日数据；缺少 vnstat 时仍可采集其他指标。
 
 首份有效上报到达后，该服务器的 CPU、内存、网速和月流量停止 SSH 采集；断报超过 30 秒后页面标记数据陈旧，不自动回退 SSH。尚未成功上报的服务器继续按 `AIROPSCAT_MONITOR_SERVERS` 使用原 SSH 采集。全局 `airopscat.server.monitor.enabled` 同时控制上报接收；账户计费的 gRPC 采集和 guard 不受此切换影响。恢复 SSH 采集时，应先停止节点监控 agent，再删除中心 `monitor_agent` 表中对应服务器的登记，并确认该服务器包含在 SSH 采集选择范围内。
 
@@ -94,15 +88,7 @@ rm -rf -- "$work"
 | `/var/lib/airopscat` | `airopscat:airopscat 0700` | SQLite 与应用持久状态 |
 | `/var/backups/airopscat/<version>.<随机后缀>/` | `root:root 0700` | 每次安装前的文件组备份 |
 
-服务使用独立的非 root 用户和组 `airopscat`。systemd 由管理器读取 root 配置后传递环境；应用进程无需读取 `/etc/airopscat`。主配置格式为无引号的 `KEY=value`：
-
-```ini
-AIROPSCAT_SECRET_KEY=<安装器生成的64位十六进制随机串>
-AIROPSCAT_DB=/var/lib/airopscat/airopscat.db
-AIROPSCAT_LISTEN=127.0.0.1:8080
-```
-
-secret 仅在缺少配置且没有已有数据库时生成；已有库缺少 secret 将中止安装，以免失去解密能力。升级保留 secret 与管理员凭据，不输出密码或 secret，不执行环境文件内容。安装器拒绝其他 DB 或监听路径，避免备份错误的数据库。配置不得含续行、重复配置或 shell 语法。
+配置文件示例见 [安装器](install.sh)，systemd 由管理器读取 root 配置并传递给独立服务账户。首次登录时从 `initial-admin.env` 读取初始凭据，登录后立即改密。已有数据库需要保留原 secret 以继续解密。
 
 首次管理员邮箱为 `admin@airopscat.local`，密码在 `initial-admin.env`，只在空库创建管理员时生效。请在 root 终端私下读取，勿将其复制到日志；首次登录立即改密。升级不会再次生成或重置密码。确认管理员已创建后，可用 `truncate -s 0 /etc/airopscat/initial-admin.env` 清除初始凭据；保留空文件供 systemd 读取，安装器在已有数据库时保留它。空数据库必须配置 `AIROPSCAT_ADMIN_PASSWORD`；缺少密码时应用拒绝初始化，不会生成密码或将密码写入日志。
 
@@ -176,13 +162,6 @@ bash deploy/install.sh --self-test
 | `logrotate/airopscat` | `/etc/logrotate.d/airopscat` |
 | `systemd/airopscat-logrotate.service` | `/etc/systemd/system/airopscat-logrotate.service` |
 | `systemd/airopscat-logrotate.timer` | `/etc/systemd/system/airopscat-logrotate.timer` |
-
-策略：
-
-- 每日轮转，每小时检查一次。
-- 最多保留 14 份，且最长保留 14 天。
-- 单个日志超过 100 MB 时提前轮转。
-- 压缩历史日志，使用 `copytruncate` 避免重启 AirOpsCat。
 
 ### 安装
 
