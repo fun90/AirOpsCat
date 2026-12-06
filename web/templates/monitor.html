@@ -1,11 +1,11 @@
 {{define "content"}}
 {{if not .Enabled}}<div class="alert alert-info">暂无监控 agent 上报；可通过维护脚本安装主机监控 agent，或使用 <code>AIROPSCAT_MONITOR_SERVERS</code> 启用 SSH 采集。</div>{{end}}
 <div class="card sheet">
-  <div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "名称 / IP" "Clear" "/admin/monitor")}}</div>
+  <div class="card-header">{{template "searchBar" (dict "Q" .Q "Placeholder" "名称 / IP / 供应商" "Clear" "/admin/monitor")}}</div>
   <div class="table-responsive"><table class="table table-vcenter card-table">
     <thead><tr><th>服务器</th><th class="d-none d-md-table-cell">CPU</th><th class="d-none d-md-table-cell">内存</th><th class="d-none d-md-table-cell">磁盘</th><th class="d-none d-md-table-cell">网速</th><th class="d-none d-md-table-cell">本期流量</th><th class="d-none d-md-table-cell">在线</th><th class="d-none d-md-table-cell">sing-box</th><th class="d-none d-md-table-cell">最近上报</th></tr></thead>
     <tbody>{{range .List}}<tr>
-      <td class="text-break"><div class="d-flex flex-wrap align-items-center gap-1"><a href="{{navURL (printf "/admin/monitor/%d" .ID) $.PageURL}}" class="fw-medium me-1">{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}</a>{{if eq .SingboxText "已停止"}}<span class="badge bg-red-lt d-md-none">sing-box 已停止</span>{{end}}{{if .Stale}}<span class="badge bg-yellow-lt d-md-none">数据陈旧</span>{{end}}</div>
+      <td class="text-break"><div class="d-flex flex-wrap align-items-center column-gap-2 row-gap-1"><a href="{{navURL (printf "/admin/monitor/%d" .ID) $.PageURL}}" class="fw-medium">{{if .Name}}{{.Name}}{{else}}{{.IP}}{{end}}</a>{{if .Supplier}}{{if .SupplierURL}}<a href="{{.SupplierURL}}" target="_blank" rel="noopener noreferrer" class="small text-secondary">{{.Supplier}}</a>{{else}}<span class="text-secondary small">{{.Supplier}}</span>{{end}}{{end}}{{if eq .SingboxText "已停止"}}<span class="badge bg-red-lt d-md-none">sing-box 已停止</span>{{end}}{{if .Stale}}<span class="badge bg-yellow-lt d-md-none">数据陈旧</span>{{end}}</div>
         <div class="text-secondary small">{{.IP}}<span class="d-md-none">，{{.Online}}</span></div>
         <div class="d-md-none small mt-2">
           <div class="d-flex flex-wrap column-gap-4 row-gap-1"><span class="text-nowrap"><span class="text-secondary">CPU</span> {{.CPUText}}</span><span class="text-nowrap"><span class="text-secondary">内存</span> {{.MemText}}</span><span class="text-nowrap"><span class="text-secondary">磁盘</span> {{.DiskText}}</span></div>

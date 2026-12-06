@@ -5,7 +5,7 @@
 <td class="text-break">
   <div class="d-flex align-items-center gap-2 min-w-0">
     {{if eq .Table "server"}}<span class="badge bg-blue-lt d-md-none flex-shrink-0">服务器</span>{{else}}<span class="badge bg-purple-lt d-md-none flex-shrink-0">域名</span>{{end}}
-    <span class="fw-medium text-truncate">{{.Name}}</span>
+    {{if eq .Table "server"}}<a href="{{navURL (printf "/admin/servers/%d/edit" .ID) $.PageURL}}" class="fw-medium text-truncate">{{.Name}}</a>{{else}}<a href="{{withQuery (withQuery "/admin/domains" "edit" .ID) "done" $.PageURL}}" class="fw-medium text-truncate">{{.Name}}</a>{{end}}
     {{if .Supplier}}<span class="text-secondary small text-truncate">{{if .SupplierURL}}<a href="{{.SupplierURL}}" target="_blank" rel="noopener noreferrer">{{.Supplier}}</a>{{else}}{{.Supplier}}{{end}}</span>{{end}}
   </div>
   <div class="d-md-none d-flex flex-wrap align-items-center column-gap-2 row-gap-1 small text-secondary mt-1">

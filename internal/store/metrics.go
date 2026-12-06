@@ -220,11 +220,12 @@ func UnitBytes(u string) float64 {
 
 // ServerStatus 是监控页每台服务器的最近状态。
 type ServerStatus struct {
-	Iface              string
-	AgentSeen          string
-	ID                 int64
-	Name, IP           string
-	BandwidthGB        int64 // 月流量额度数值，单位见 BandwidthUnit，0 不限
+	Iface                 string
+	AgentSeen             string
+	ID                    int64
+	Name, IP              string
+	Supplier, SupplierURL string
+	BandwidthGB           int64 // 月流量额度数值，单位见 BandwidthUnit，0 不限
 	BandwidthUnit      string
 	ResetDay           int // 流量重置日
 	Sampled            string
@@ -248,18 +249,18 @@ func (s ServerStatus) UsageRatio() float64 {
 func ServerStatuses(ctx context.Context, db *sql.DB, q string, page, size int, at time.Time) ([]ServerStatus, int, error) {
 	like := "%" + q + "%"
 	var total int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM server WHERE disabled=0 AND external_server=0 AND (coalesce(name,'') LIKE ? OR ip LIKE ?)`, like, like).Scan(&total); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM server WHERE disabled=0 AND external_server=0 AND (coalesce(name,'') LIKE ? OR ip LIKE ? OR coalesce(supplier,'') LIKE ?)`, like, like, like).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT s.id,coalesce(s.name,''),s.ip,coalesce(s.bandwidth,0),coalesce(s.bandwidth_unit,'GiB'),`+resetDaySQL+`,
+	rows, err := db.QueryContext(ctx, `SELECT s.id,coalesce(s.name,''),s.ip,coalesce(s.supplier,''),coalesce(s.supplier_url,''),coalesce(s.bandwidth,0),coalesce(s.bandwidth_unit,'GiB'),`+resetDaySQL+`,
  coalesce(m.sample_time,''),m.cpu_usage,m.memory_usage,m.disk_usage,m.singbox_down,m.rx_rate,m.tx_rate,
  coalesce(v.iface,''),coalesce(v.sample_time,''),coalesce(v.rx_bytes,0),coalesce(v.tx_bytes,0),v.id IS NOT NULL,
  coalesce((SELECT last_seen FROM monitor_agent WHERE server_id=s.id),'')
  FROM server s
  LEFT JOIN server_metrics m ON m.id=(SELECT id FROM server_metrics WHERE server_id=s.id AND kind='monitor' ORDER BY sample_time DESC,id DESC LIMIT 1)
  LEFT JOIN server_metrics v ON v.id=`+latestVnstatSQL+`
- WHERE s.disabled=0 AND s.external_server=0 AND (coalesce(s.name,'') LIKE ? OR s.ip LIKE ?) ORDER BY s.name,s.id LIMIT ? OFFSET ?`,
-		append(vnstatPeriodArgs(at), like, like, size, (page-1)*size)...)
+ WHERE s.disabled=0 AND s.external_server=0 AND (coalesce(s.name,'') LIKE ? OR s.ip LIKE ? OR coalesce(s.supplier,'') LIKE ?) ORDER BY s.name,s.id LIMIT ? OFFSET ?`,
+		append(vnstatPeriodArgs(at), like, like, like, size, (page-1)*size)...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -270,7 +271,7 @@ func ServerStatuses(ctx context.Context, db *sql.DB, q string, page, size int, a
 		var cpu, mem, disk sql.NullFloat64
 		var sb sql.NullInt64
 		var rx, tx sql.NullInt64
-		if err := rows.Scan(&s.ID, &s.Name, &s.IP, &s.BandwidthGB, &s.BandwidthUnit, &s.ResetDay, &s.Sampled, &cpu, &mem, &disk, &sb, &rx, &tx, &s.Iface, &s.VnstatTime, &s.VnstatRx, &s.VnstatTx, &s.HasVnstat, &s.AgentSeen); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.IP, &s.Supplier, &s.SupplierURL, &s.BandwidthGB, &s.BandwidthUnit, &s.ResetDay, &s.Sampled, &cpu, &mem, &disk, &sb, &rx, &tx, &s.Iface, &s.VnstatTime, &s.VnstatRx, &s.VnstatTx, &s.HasVnstat, &s.AgentSeen); err != nil {
 			return nil, 0, err
 		}
 		if cpu.Valid {

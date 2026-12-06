@@ -31,7 +31,7 @@ func TestServerSupplierURL(t *testing.T) {
 		if err := a.DB.QueryRow(`SELECT coalesce(supplier_url,'') FROM server WHERE id=1`).Scan(&saved); err != nil || saved != strings.TrimSpace(address) {
 			t.Fatalf("网址保存不正确: %q %v", saved, err)
 		}
-		for _, page := range []string{"/admin/servers", "/admin/renewals", "/admin/servers/1/edit"} {
+		for _, page := range []string{"/admin/servers", "/admin/monitor", "/admin/renewals", "/admin/servers/1/edit"} {
 			w := do(h, "GET", page, nil, cookie, nil)
 			if w.Code != http.StatusOK {
 				t.Fatalf("%s: %d", page, w.Code)

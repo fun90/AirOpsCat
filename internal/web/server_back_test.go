@@ -241,3 +241,31 @@ func TestServerEditQuickActionsAndMaintenanceBack(t *testing.T) {
 		}
 	}
 }
+
+func TestRenewalNameEditLinks(t *testing.T) {
+	h, a := newTestServer(t)
+	cookie := login(t, h, "admin@example.com")
+	if _, err := a.DB.Exec(`INSERT INTO server(id,ip,name) VALUES(1,'192.0.2.10','hk-1')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(`INSERT INTO domain(id,domain) VALUES(1,'renew-edit.example')`); err != nil {
+		t.Fatal(err)
+	}
+
+	w := do(h, "GET", "/admin/renewals", nil, cookie, nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("续费页状态 %d", w.Code)
+	}
+	body := w.Body.String()
+	serverLink := navURL("/admin/servers/1/edit", "/admin/renewals")
+	domainLink := withQuery(withQuery("/admin/domains", "edit", 1), "done", "/admin/renewals")
+	if !strings.Contains(body, `href="`+html.EscapeString(serverLink)+`"`) {
+		t.Fatalf("续费页缺少服务器编辑链接 %s", serverLink)
+	}
+	if !strings.Contains(body, `href="`+html.EscapeString(domainLink)+`"`) {
+		t.Fatalf("续费页缺少域名编辑链接 %s", domainLink)
+	}
+
+	assertEditorExit(t, do(h, "GET", serverLink, nil, cookie, nil), http.StatusOK, "/admin/renewals")
+	assertFormModal(t, do(h, "GET", domainLink, nil, cookie, nil), http.StatusOK, "/admin/domains", domainLink, "/admin/renewals")
+}

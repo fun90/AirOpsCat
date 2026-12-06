@@ -50,6 +50,12 @@ func TestMetricsLifecycle(t *testing.T) {
 		t.Fatalf("无数据服务器应为空: %+v", us)
 	}
 
+	mustExec(t, db, `UPDATE server SET supplier='示例云', supplier_url='https://example.com' WHERE id=1`)
+	filtered, ftotal, err := ServerStatuses(ctx, db, "示例云", 1, 20, now)
+	if err != nil || ftotal != 1 || len(filtered) != 1 || filtered[0].ID != 1 || filtered[0].Supplier != "示例云" || filtered[0].SupplierURL != "https://example.com" {
+		t.Fatalf("按供应商过滤失败: err=%v total=%d list=%+v", err, ftotal, filtered)
+	}
+
 	pts, err := MetricPoints(ctx, db, 1, "cpu_usage", now.Add(-5*time.Minute))
 	if err != nil || len(pts) != 3 || !pts[0].At.Before(pts[2].At) {
 		t.Fatalf("%v %+v", err, pts)
