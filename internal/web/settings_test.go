@@ -47,6 +47,20 @@ func TestSettingsHandlers(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "系统日志") || strings.Contains(w.Body.String(), "secret") || !strings.Contains(w.Body.String(), "&lt;script&gt;") {
 		t.Fatalf("日志渲染/转义失败：%d %s", w.Code, w.Body.String())
 	}
+
+	if err := store.EnsureSettings(context.Background(), a.DB); err != nil {
+		t.Fatal(err)
+	}
+	monitorPage := do(h, "GET", "/admin/settings?group=monitor", nil, c, nil)
+	if monitorPage.Code != http.StatusOK || !strings.Contains(monitorPage.Body.String(), `<textarea`) || !strings.Contains(monitorPage.Body.String(), store.SensitiveProbePathsKey) {
+		t.Fatalf("监控设置页未渲染敏感路径文本框：%d", monitorPage.Code)
+	}
+	if w := do(h, "POST", "/admin/settings", url.Values{"csrf": {csrf}, "group": {"monitor"}, store.SensitiveProbePathsKey: {"admin"}}, c, nil); !strings.Contains(w.Header().Get("Location"), "err=") {
+		t.Fatalf("自锁规则应被拒绝：%s", w.Header().Get("Location"))
+	}
+	if w := do(h, "POST", "/admin/settings", url.Values{"csrf": {csrf}, "group": {"monitor"}, store.SensitiveProbePathsKey: {"/.git\n/nacos/v1"}}, c, nil); w.Code != http.StatusSeeOther || strings.Contains(w.Header().Get("Location"), "err=") {
+		t.Fatalf("合法敏感路径保存失败：%d %s", w.Code, w.Header().Get("Location"))
+	}
 }
 
 func settingsTestHandler(t *testing.T) (http.Handler, *auth.Service) {

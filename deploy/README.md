@@ -32,11 +32,11 @@ airopscat harden-ssh /path/to/management_ed25519
 
 ### 扫描自动封禁
 
-AirOpsCat HTTP 服务对 `.env`、`.git`、WordPress 后台等敏感探测进行计数。同一公网 IP 在 2 分钟内命中 3 次后，封禁其访问本应用 1 小时。计数和封禁存于进程内存。反向代理应与应用运行在同一主机，由 Nginx 用 `$proxy_add_x_forwarded_for` 追加实际客户端地址，且应用端口不对公网开放。
+AirOpsCat HTTP 服务通过路径片段判断敏感探测。默认覆盖配置和密钥（如 `.env`、`.env.*`、`.aws`、`.vscode`、`id_ed25519`、`docker-compose.yml`）、版本库（`.git`、`.svn`、`.hg`）、常见数据库备份（`backup.sql`、`database.sql`）、第三方后台与 Webshell（WordPress、phpMyAdmin、Adminer、`eval-stdin.php`）、及常见框架或设备漏洞入口（`cgi-bin`、`boaform/admin`、`autodiscover/autodiscover.xml`、`debug/pprof`、`actuator/*`、`nacos/v1`、`druid/index.html`）。规则可在「系统配置 → 监控与告警 → 控制台敏感路径」（`airopscat.security.sensitive-paths`）查看与增删，保存即生效，留空表示关闭检测；内置防自锁校验，禁止配置会拦截正常入口的规则。登录、管理 API、订阅备注、健康检查和证书验证入口按正常路径处理。同一公网 IP 在 2 分钟内命中 3 次后，封禁其访问本应用 1 小时。计数和封禁存于进程内存。反向代理应与应用运行在同一主机，由 Nginx 用 `$proxy_add_x_forwarded_for` 追加实际客户端地址，且应用端口不对公网开放。
 
 在 Debian/Ubuntu 主机上以 root 运行 `bash deploy/scan-guard/install.sh` 启用主机级防护。也可在控制端加载服务环境后运行 `airopscat scan-guard deploy/scan-guard [服务器 ID]`，使用已验证的 SSH 主机指纹与密钥凭据，逐台部署到启用的受管服务器。脚本安装独立 nftables 表，跳过 SSH、已建立连接、已有监听的探测端口，对同一 IP 连续访问多个未监听的高风险 TCP 端口自动封禁 1 小时。用 `nft list table inet airopscat_scan` 查看计数及封禁。单个端口和 UDP 探测不计入。
 
-主机有 VLESS + REALITY 入站时，脚本按当前 sing-box 配置生成 Fail2ban 规则。默认同一来源在 2 分钟内累计 8 次明确的 REALITY 无效连接或 VLESS 未知 UUID 后，封禁其访问这些入站 TCP 端口 1 小时。普通断连、超时和无明确日志事件的流量不计入。入站标签、端口或日志路径有变更时重新运行脚本。用 `fail2ban-client status airopscat-reality` 查看状态。
+主机有 VLESS + REALITY 入站时，脚本按当前 sing-box 配置生成 Fail2ban 规则。规则针对反复以普通 TLS 连接访问 REALITY 端口、触发伪装站点回落的来源。默认同一来源在 2 分钟内累计 8 次命中 `REALITY: processed invalid connection` 后，封禁其访问这些入站 TCP 端口 1 小时。VLESS 未知 UUID、普通断连和握手超时不计入。当前内核在结束回落处理后写出这条错误日志，因此该规则按已记录的次数封禁，无法按回落字节数或在单条长连接传输中触发。入站标签、端口或日志路径有变更时重新运行脚本。用 `fail2ban-client status airopscat-reality` 查看状态。
 
 在「系统配置 → Bark 通知」填好服务地址和设备 Key 后，AirOpsCat 每两分钟采集主机封禁状态，每 15 分钟最多发送一条 Bark 摘要。窗口内同一来源 IP 和规则只显示一组，列出涉及的服务器。若控制端的 SSH 公钥指纹与某台受管资产唯一匹配且本地快照有效，则直接采集本地快照，省略该资产的 SSH 采集。控制台敏感路径直接记录，端口扫描与 REALITY 由控制端采集封禁快照。升级后需在控制端与受管主机重新运行扫描防护安装脚本，安装每 30 秒刷新一次的快照定时器。AirOpsCat 首次读取某台主机时会汇报仍在生效的封禁，重启后可能再次汇报。
 

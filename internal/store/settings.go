@@ -76,6 +76,9 @@ func settingType(key string) string {
 	if key == IntroContactQRCodeKey {
 		return "image"
 	}
+	if key == SensitiveProbePathsKey {
+		return "sensitive_paths"
+	}
 	if strings.HasPrefix(key, "airopscat.server.monitor.alert.") && strings.HasSuffix(key, "-threshold") {
 		return "threshold"
 	}
@@ -216,6 +219,12 @@ func saveSetting(ctx context.Context, db dbtx, cipher *crypto.Cipher, key, value
 			if err := ValidateImageSetting(value); err != nil {
 				return err
 			}
+		case "sensitive_paths":
+			normalized, _, e := ParseSensitiveProbePaths(value)
+			if e != nil {
+				return e
+			}
+			value = normalized
 		}
 		if invalid {
 			return fmt.Errorf("%w：配置值格式或范围不正确", ErrInvalid)

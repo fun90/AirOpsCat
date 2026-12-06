@@ -28,6 +28,7 @@ var SettingDefaults = map[string]struct{ Group, Value string }{
 	"airopscat.backup.retention-days":     {"backup", "15"},
 	"airopscat.sing-box.clash-api.secret": {"monitor", ""},
 	ProbeServersKey:                       {"monitor", ""},
+	SensitiveProbePathsKey:                {"monitor", DefaultSensitiveProbePaths},
 	StatsMultiplierKey:                    {"stats", "1"},
 }
 

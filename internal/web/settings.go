@@ -200,7 +200,19 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request) {
 			slog.Warn("重建产品介绍页静态产物失败", "err", err)
 		}
 	}
+	if hasSettingChange(kv, store.SensitiveProbePathsKey) {
+		s.reloadProbeMatcher(r.Context())
+	}
 	redirectMsg(w, r, back, "msg", "配置已保存")
+}
+
+func hasSettingChange(kv map[string]string, target string) bool {
+	for k := range kv {
+		if strings.EqualFold(k, target) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasIntroSettingChange(kv map[string]string) bool {

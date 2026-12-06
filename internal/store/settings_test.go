@@ -135,3 +135,60 @@ func TestSettingsRuntimeAndLogCleanup(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+func TestSensitiveProbePathsConfig(t *testing.T) {
+	norm, m, err := ParseSensitiveProbePaths("\r\n /WP-LOGIN.PHP/ \n\n .env.* \n .git \n .GIT/ \n /Nacos/V1 \n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNorm := "wp-login.php\n.env.*\n.git\nnacos/v1"
+	if norm != wantNorm {
+		t.Fatalf("规范化结果不符：got=%q want=%q", norm, wantNorm)
+	}
+	for _, hit := range []string{"/wp-login.php", "/app/.env.local", "/.git/config", "/api/nacos/v1/cs/configs"} {
+		if !m.Match(hit) {
+			t.Errorf("应命中：%s", hit)
+		}
+	}
+	if m.Match("/admin/settings") {
+		t.Error("不应命中正常路径")
+	}
+
+	normEmpty, emptyMatcher, err := ParseSensitiveProbePaths(" \n \t \n")
+	if err != nil || normEmpty != "" || emptyMatcher.Match("/.git/config") {
+		t.Fatalf("空值应关闭匹配：%q err=%v", normEmpty, err)
+	}
+
+	for _, bad := range []string{
+		"admin",
+		"login",
+		"static",
+		"*",
+		".*",
+		"a*",
+		"wp-*/*.php",
+		"bad path",
+		"foo?bar=1",
+		"foo#bar",
+		"a/../b",
+		"/",
+	} {
+		if _, _, err := ParseSensitiveProbePaths(bad); err == nil {
+			t.Errorf("应拒绝非法或自锁规则：%q", bad)
+		}
+	}
+
+	db, ctx := testSettingsDB(t)
+	if err := EnsureSettings(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveSettings(ctx, db, nil, map[string]string{SensitiveProbePathsKey: " /FOO/BAR \n .git \n"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := RawConfigValue(ctx, db, SensitiveProbePathsKey); got != "foo/bar\n.git" {
+		t.Fatalf("落库规范化值不符：%q", got)
+	}
+	if err := SaveSettings(ctx, db, nil, map[string]string{SensitiveProbePathsKey: "admin"}); err == nil {
+		t.Fatal("应拒绝会导致自锁的规则")
+	}
+}

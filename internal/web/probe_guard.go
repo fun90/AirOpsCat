@@ -5,24 +5,16 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"path"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/fun90/airopscat/internal/store"
 )
 
 // 仅计入本应用没有提供、常被用来探测凭据或第三方后台的入口。
 func sensitiveProbe(urlPath string) bool {
-	for _, part := range strings.Split(strings.ToLower(path.Clean(urlPath)), "/") {
-		switch part {
-		case ".git", ".svn", ".env", "wp-admin", "wp-login.php", "phpmyadmin", "xmlrpc.php":
-			return true
-		}
-		if strings.HasPrefix(part, ".env.") {
-			return true
-		}
-	}
-	return false
+	return store.DefaultSensitiveProbeMatcher().Match(urlPath)
 }
 
 func scanClient(r *http.Request) netip.Addr {
@@ -53,7 +45,10 @@ type probeSource struct {
 }
 
 // probeGuard 的两张表分别限制待判定来源和已封禁来源的内存占用。
-func probeGuard(next http.Handler, now func() time.Time, onBan func(netip.Addr)) http.Handler {
+func probeGuard(next http.Handler, now func() time.Time, match func(string) bool, onBan func(netip.Addr)) http.Handler {
+	if match == nil {
+		match = sensitiveProbe
+	}
 	type bucket struct {
 		entries map[netip.Addr]*list.Element
 		order   list.List
@@ -104,7 +99,7 @@ func probeGuard(next http.Handler, now func() time.Time, onBan func(netip.Addr))
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := scanClient(r)
-		if deny, newBan := blocked(ip, sensitiveProbe(r.URL.Path)); deny {
+		if deny, newBan := blocked(ip, match(r.URL.Path)); deny {
 			if newBan && onBan != nil {
 				onBan(ip)
 			}

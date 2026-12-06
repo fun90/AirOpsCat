@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fun90/airopscat/internal/auth"
@@ -55,6 +56,7 @@ type Server struct {
 	static              *staticSet
 	scanBanState        scanAlerts
 	introStatic         *introStaticCache
+	probeMatcher        atomic.Pointer[store.SensitiveProbeMatcher]
 
 	deployQ *deployQueue // 后台部署任务队列
 	// trafficCollect 仅测试注入；生产为空，经 SSH 读取内核统计。
@@ -98,6 +100,7 @@ func New(db *sql.DB, a *auth.Service, field *crypto.Cipher) (*Server, error) {
 	s.MaintenanceDeployer.CommandTimeout = 30 * time.Minute
 	s.Guard = guard.New(db)
 	s.deployQ = s.newDeployQueue()
+	s.reloadProbeMatcher(context.Background())
 	s.initTasks()
 	staticFS, err := fs.Sub(assets.FS, "static")
 	if err != nil {
@@ -159,7 +162,39 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/admin", s.requireRole("ADMIN", admin))
 	mux.Handle("/admin/", s.requireRole("ADMIN", admin))
 
-	return recoverer(securityHeaders(probeGuard(sameOrigin(compressResponses(mux)), time.Now, s.recordHTTPBan)))
+	return recoverer(securityHeaders(probeGuard(sameOrigin(compressResponses(mux)), time.Now, s.matchSensitiveProbe, s.recordHTTPBan)))
+}
+
+func (s *Server) reloadProbeMatcher(ctx context.Context) {
+	if s.DB == nil {
+		s.probeMatcher.Store(store.DefaultSensitiveProbeMatcher())
+		return
+	}
+	var raw string
+	err := s.DB.QueryRowContext(ctx, `SELECT coalesce(config_value,'') FROM system_config WHERE config_key = ?`, store.SensitiveProbePathsKey).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		s.probeMatcher.Store(store.DefaultSensitiveProbeMatcher())
+		return
+	}
+	if err != nil {
+		slog.Warn("读取敏感路径配置失败，回退默认规则", "err", err)
+		s.probeMatcher.Store(store.DefaultSensitiveProbeMatcher())
+		return
+	}
+	_, matcher, err := store.ParseSensitiveProbePaths(raw)
+	if err != nil {
+		slog.Warn("解析敏感路径配置失败，回退默认规则", "err", err)
+		s.probeMatcher.Store(store.DefaultSensitiveProbeMatcher())
+		return
+	}
+	s.probeMatcher.Store(matcher)
+}
+
+func (s *Server) matchSensitiveProbe(urlPath string) bool {
+	if m := s.probeMatcher.Load(); m != nil {
+		return m.Match(urlPath)
+	}
+	return store.DefaultSensitiveProbeMatcher().Match(urlPath)
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
