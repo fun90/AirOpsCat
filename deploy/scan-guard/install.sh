@@ -16,18 +16,21 @@ install_packages() {
     apt-get "${apt_opts[@]}" install -y "$@" >&2
   fi
 }
+ban_hours="${AIROPSCAT_SCAN_BAN_HOURS:-6}"
+[[ $ban_hours =~ ^[1-9][0-9]*$ ]] && (( ban_hours <= 720 )) || { echo "封禁时长无效：$ban_hours（需为 1-720 的整数小时）" >&2; exit 1; }
 command -v python3 >/dev/null || install_packages python3
 ports=$(sshd -T | awk '$1 == "port" {print $2}')
 # 包含 socket activation 或端口映射下当前实际接收管理连接的本地端口。
 if [[ -n ${SSH_CONNECTION:-} ]]; then read -r _ _ _ local_port <<< "$SSH_CONNECTION"; ports+=$'\n'"$local_port"; fi
 while read -r port; do [[ $port =~ ^[0-9]+$ ]] && ((port>0 && port<=65535)) || exit 1; done <<< "$ports"
 ports=$(sort -nu <<< "$ports" | paste -sd, -)
-sed "s/SSH_PORTS/$ports/" "$base/ports.nft.in" > "$work/ports.nft"
+sed -e "s/SSH_PORTS/$ports/" -e "s/BAN_HOURS/${ban_hours}h/" "$base/ports.nft.in" > "$work/ports.nft"
 config=/etc/sing-box/config.json
 if [[ -f $config ]]; then
-  python3 - "$config" "$base/reality.conf.in" "$work" <<'PY'
+  python3 - "$config" "$base/reality.conf.in" "$work" "$ban_hours" <<'PY'
 import json, pathlib, re, sys
 config = json.loads(pathlib.Path(sys.argv[1]).read_text())
+ban_hours = int(sys.argv[4])
 ports, tags = set(), set()
 for inbound in config.get('inbounds', []):
     if inbound.get('type') != 'vless' or not inbound.get('tls', {}).get('reality', {}).get('enabled'):
@@ -44,7 +47,7 @@ if ports:
     work = pathlib.Path(sys.argv[3])
     template = pathlib.Path(sys.argv[2]).read_text()
     (work / 'filter.conf').write_text(template.replace('REALITY_TAGS', '|'.join(sorted(tags))))
-    (work / 'jail.local').write_text('[airopscat-reality]\nenabled = true\nfilter = airopscat-reality\nbackend = polling\nusedns = no\nlogpath = ' + logfile + ' tail\nport = ' + ','.join(map(str, sorted(ports))) + '\nbanaction = nftables-multiport\nmaxretry = 8\nfindtime = 2m\nbantime = 1h\n')
+    (work / 'jail.local').write_text('[airopscat-reality]\nenabled = true\nfilter = airopscat-reality\nbackend = polling\nusedns = no\nlogpath = ' + logfile + ' tail\nport = ' + ','.join(map(str, sorted(ports))) + '\nbanaction = nftables-multiport\nmaxretry = 8\nfindtime = 2m\nbantime = ' + str(ban_hours) + 'h\n')
 PY
 fi
 packages=()

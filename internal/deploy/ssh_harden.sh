@@ -4,7 +4,9 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 port=$1
 marker=$2
+ban_hours=${3:-6}
 [[ $port =~ ^[0-9]+$ ]] && (( port > 0 && port <= 65535 )) || exit 1
+[[ $ban_hours =~ ^[1-9][0-9]*$ ]] && (( ban_hours <= 720 )) || exit 1
 systemctl is-active --quiet ssh.service || { echo '需要运行中的 Debian/Ubuntu ssh.service' >&2; exit 1; }
 exec 9>/run/airopscat-ssh-hardening.lock
 flock -x -w 30 9 || { echo '已有 SSH 加固任务持锁' >&2; exit 1; }
@@ -65,7 +67,7 @@ port = $port
 banaction = nftables-multiport
 maxretry = 5
 findtime = 10m
-bantime = 1h
+bantime = ${ban_hours}h
 EOF
 if [[ -f $jail ]]; then cp -p "$jail" "$work/jail-original"; fi
 touch "$work/jail-installed"

@@ -1,13 +1,48 @@
 package store
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 )
 
 // SensitiveProbePathsKey 控制控制台 HTTP 敏感路径探测检测列表；留空表示关闭检测。
 const SensitiveProbePathsKey = "airopscat.security.sensitive-paths"
+
+// SecurityBanHoursKey 控制扫描与探测防护的默认封禁时长（小时，1–720）。
+const (
+	SecurityBanHoursKey     = "airopscat.security.ban-hours"
+	DefaultSecurityBanHours = 6
+	MaxSecurityBanHours     = 720
+)
+
+// ParseSecurityBanHours 校验并解析封禁时长（小时，范围 1–720）。
+func ParseSecurityBanHours(raw string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n < 1 || n > MaxSecurityBanHours {
+		return 0, fmt.Errorf("%w：扫描封禁时长必须为 1–%d 之间的整数小时", ErrInvalid, MaxSecurityBanHours)
+	}
+	return n, nil
+}
+
+// SecurityBanHours 从数据库读取扫描封禁时长（小时），缺失或无效时回退默认值。
+func SecurityBanHours(ctx context.Context, db *sql.DB) int {
+	if db == nil {
+		return DefaultSecurityBanHours
+	}
+	var raw string
+	if err := db.QueryRowContext(ctx, `SELECT coalesce(config_value,'') FROM system_config WHERE config_key = ?`, SecurityBanHoursKey).Scan(&raw); err != nil {
+		return DefaultSecurityBanHours
+	}
+	n, err := ParseSecurityBanHours(raw)
+	if err != nil {
+		return DefaultSecurityBanHours
+	}
+	return n
+}
 
 // DefaultSensitiveProbePaths 是仅计入本应用不提供、现实中常被扫描用来探测凭据、后台或漏洞的默认路径列表。
 var DefaultSensitiveProbePaths = strings.Join([]string{

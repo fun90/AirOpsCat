@@ -30,7 +30,7 @@ func TestScanBarkBatchesNewBans(t *testing.T) {
 	defer bark.Close()
 	s := &Server{}
 	s.scanBanState.hosts = make(map[int64]map[scanBan]struct{})
-	handler := probeGuard(http.NotFoundHandler(), time.Now, nil, s.recordHTTPBan)
+	handler := probeGuard(http.NotFoundHandler(), time.Now, nil, nil, s.recordHTTPBan)
 	for i := 0; i < 5; i++ {
 		r := httptest.NewRequest("GET", "/.git/config", nil)
 		r.RemoteAddr = "192.0.2.20:12345"

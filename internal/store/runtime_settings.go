@@ -29,6 +29,7 @@ var SettingDefaults = map[string]struct{ Group, Value string }{
 	"airopscat.sing-box.clash-api.secret": {"monitor", ""},
 	ProbeServersKey:                       {"monitor", ""},
 	SensitiveProbePathsKey:                {"monitor", DefaultSensitiveProbePaths},
+	SecurityBanHoursKey:                   {"monitor", "6"},
 	StatsMultiplierKey:                    {"stats", "1"},
 }
 

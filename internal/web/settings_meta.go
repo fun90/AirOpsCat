@@ -63,7 +63,8 @@ var settingMeta = map[string][2]string{
 	"airopscat.account.expiring.alert.min-interval-hours":              {"账户到期提醒间隔（小时）", ""},
 	"airopscat.sing-box.clash-api.secret":                              {"Clash API 密钥", "留空保持不变"},
 	"airopscat.probe.server-ids":                                       {"国内探测服务器 ID", "逗号分隔；经这些服务器 SSH 每 5 分钟检测部署位 TCP/UDP 端口并告警；全部探测机连续失败 6 轮时自动切到全部探测机可达的部署位；节点编辑页可手动检测；留空关闭检测"},
-	store.SensitiveProbePathsKey:                                       {"控制台敏感路径", "每行一条路径规则（保存时自动转小写并去首尾斜杠），支持单段（如 .git、wp-login.php）、单段前缀（如 .env.*）和多段（如 debug/pprof）；同一公网 IP 2 分钟内命中 3 次封禁 1 小时；留空关闭检测"},
+	store.SensitiveProbePathsKey:                                       {"控制台敏感路径", "每行一条路径规则（保存时自动转小写并去首尾斜杠），支持单段（如 .git、wp-login.php）、单段前缀（如 .env.*）和多段（如 debug/pprof）；同一公网 IP 2 分钟内命中 3 次按扫描封禁时长封禁；留空关闭检测"},
+	store.SecurityBanHoursKey:                                          {"扫描封禁时长（小时）", "1–720 小时，默认 6 小时；控制台敏感路径封禁保存后立即生效，端口扫描、REALITY 与 SSH 封禁在重新执行对应防护脚本后生效"},
 
 	"airopscat.config.templates.dir": {"模板目录", "订阅模板从其 subscription-go 子目录读取"},
 	"airopscat.install.scripts.dir":  {"运维脚本目录", ""},
@@ -124,6 +125,7 @@ var settingOrder = map[string]int{
 	"airopscat.sing-box.clash-api.secret":                              45,
 	"airopscat.probe.server-ids":                                       46,
 	store.SensitiveProbePathsKey:                                       47,
+	store.SecurityBanHoursKey:                                          48,
 	"airopscat.config.templates.dir":                                   49,
 	"airopscat.install.scripts.dir":                                    50,
 	"airopscat.deploy.auto.enabled":                                    48,

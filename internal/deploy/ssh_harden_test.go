@@ -64,6 +64,8 @@ type migrationRemote struct {
 	Remote
 	ready     chan struct{}
 	confirmed chan struct{}
+	mu        sync.Mutex
+	hardenCmd string
 }
 
 func (m *migrationRemote) Run(ctx context.Context, cmd string) (string, string, int, error) {
@@ -75,6 +77,9 @@ func (m *migrationRemote) Run(ctx context.Context, cmd string) (string, string, 
 			return "", "", 1, nil
 		}
 	}
+	m.mu.Lock()
+	m.hardenCmd = cmd
+	m.mu.Unlock()
 	close(m.ready)
 	select {
 	case <-m.confirmed:
@@ -97,6 +102,12 @@ func TestHardeningPersistsVerifiedKeyAndSkipsOnRetry(t *testing.T) {
 		}
 	})
 	db := newTestDB(t)
+	if err := store.EnsureSettings(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveSettings(ctx, db, nil, map[string]string{store.SecurityBanHoursKey: "18"}); err != nil {
+		t.Fatal(err)
+	}
 	sid := exec(t, db, `INSERT INTO server (ip, ssh_port, auth_type, host_key) VALUES ('127.0.0.1',?,'PASSWORD',?)`, port, ssh.FingerprintSHA256(hk.PublicKey()))
 	c, _ := crypto.New(make([]byte, 32))
 	d := NewDeployer(db, c, nil)
@@ -105,6 +116,12 @@ func TestHardeningPersistsVerifiedKeyAndSkipsOnRetry(t *testing.T) {
 	var log bytes.Buffer
 	if err := d.HardenSSH(ctx, key, &log); err != nil {
 		t.Fatal(err, log.String())
+	}
+	m.mu.Lock()
+	cmd := m.hardenCmd
+	m.mu.Unlock()
+	if !strings.HasSuffix(cmd, " 18") {
+		t.Fatalf("SSH 加固命令未传入配置的封禁时长：%s", cmd)
 	}
 	target, err := store.SSHTargetByID(ctx, db, sid)
 	if err != nil {

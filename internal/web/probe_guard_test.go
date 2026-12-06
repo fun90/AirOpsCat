@@ -39,7 +39,7 @@ func TestSensitiveProbePaths(t *testing.T) {
 
 func TestSensitiveProbeBan(t *testing.T) {
 	now := time.Now()
-	h := probeGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }), func() time.Time { return now }, nil, nil)
+	h := probeGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }), func() time.Time { return now }, nil, nil, nil)
 	request := func(peer, forwarded, path string) int {
 		r := httptest.NewRequest("GET", path, nil)
 		r.RemoteAddr = peer
@@ -63,9 +63,37 @@ func TestSensitiveProbeBan(t *testing.T) {
 	if code := request("192.0.2.1:4321", chain, "/admin"); code != 204 {
 		t.Fatal("转发头伪造导致误封", code)
 	}
-	now = now.Add(time.Hour)
+	now = now.Add(6*time.Hour - time.Minute)
+	if code := request(proxy, chain, "/admin"); code != 403 {
+		t.Fatal("未满 6 小时提前解封", code)
+	}
+	now = now.Add(time.Minute)
 	if code := request(proxy, chain, "/admin"); code != 204 {
-		t.Fatal("未解封", code)
+		t.Fatal("满 6 小时未解封", code)
+	}
+}
+
+func TestSensitiveProbeCustomBanDuration(t *testing.T) {
+	now := time.Now()
+	dur := 2 * time.Hour
+	h := probeGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }), func() time.Time { return now }, nil, func() time.Duration { return dur }, nil)
+	req := func(path string) int {
+		r := httptest.NewRequest("GET", path, nil)
+		r.RemoteAddr = "198.51.100.30:12345"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, p := range []string{"/.git/config", "/.env", "/wp-login.php"} {
+		req(p)
+	}
+	now = now.Add(2*time.Hour - time.Second)
+	if code := req("/admin"); code != 403 {
+		t.Fatalf("未到自定义解封时间提前解封：%d", code)
+	}
+	now = now.Add(time.Second)
+	if code := req("/admin"); code != 204 {
+		t.Fatalf("到自定义解封时间未解封：%d", code)
 	}
 }
 
@@ -78,14 +106,18 @@ func TestSensitiveProbeDynamicReload(t *testing.T) {
 	c := login(t, h, "admin@example.com")
 	csrf := a.CSRFToken(c.Value)
 
-	// 保存自定义路径规则并验证立即生效。
+	// 保存自定义路径规则和封禁时长并验证立即生效。
 	w := do(h, "POST", "/admin/settings", url.Values{
 		"csrf":                       {csrf},
 		"group":                      {"monitor"},
 		store.SensitiveProbePathsKey: {"custom-trap"},
+		store.SecurityBanHoursKey:    {"12"},
 	}, c, nil)
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("保存自定义敏感路径失败：%d", w.Code)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") == "" {
+		t.Fatalf("保存自定义敏感路径和封禁时长失败：%d", w.Code)
+	}
+	if got := store.SecurityBanHours(context.Background(), a.DB); got != 12 {
+		t.Fatalf("封禁时长落库值不符：%d", got)
 	}
 
 	probe := func(ip, path string) int {

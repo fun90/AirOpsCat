@@ -52,14 +52,20 @@ func TestSettingsHandlers(t *testing.T) {
 		t.Fatal(err)
 	}
 	monitorPage := do(h, "GET", "/admin/settings?group=monitor", nil, c, nil)
-	if monitorPage.Code != http.StatusOK || !strings.Contains(monitorPage.Body.String(), `<textarea`) || !strings.Contains(monitorPage.Body.String(), store.SensitiveProbePathsKey) {
-		t.Fatalf("监控设置页未渲染敏感路径文本框：%d", monitorPage.Code)
+	if monitorPage.Code != http.StatusOK || !strings.Contains(monitorPage.Body.String(), `<textarea`) || !strings.Contains(monitorPage.Body.String(), store.SensitiveProbePathsKey) || !strings.Contains(monitorPage.Body.String(), store.SecurityBanHoursKey) {
+		t.Fatalf("监控设置页未渲染敏感路径或封禁时长配置：%d", monitorPage.Code)
 	}
 	if w := do(h, "POST", "/admin/settings", url.Values{"csrf": {csrf}, "group": {"monitor"}, store.SensitiveProbePathsKey: {"admin"}}, c, nil); !strings.Contains(w.Header().Get("Location"), "err=") {
 		t.Fatalf("自锁规则应被拒绝：%s", w.Header().Get("Location"))
 	}
-	if w := do(h, "POST", "/admin/settings", url.Values{"csrf": {csrf}, "group": {"monitor"}, store.SensitiveProbePathsKey: {"/.git\n/nacos/v1"}}, c, nil); w.Code != http.StatusSeeOther || strings.Contains(w.Header().Get("Location"), "err=") {
-		t.Fatalf("合法敏感路径保存失败：%d %s", w.Code, w.Header().Get("Location"))
+	if w := do(h, "POST", "/admin/settings", url.Values{"csrf": {csrf}, "group": {"monitor"}, store.SecurityBanHoursKey: {"0"}}, c, nil); !strings.Contains(w.Header().Get("Location"), "err=") {
+		t.Fatalf("0 小时封禁时长应被拒绝：%s", w.Header().Get("Location"))
+	}
+	if w := do(h, "POST", "/admin/settings", url.Values{"csrf": {csrf}, "group": {"monitor"}, store.SecurityBanHoursKey: {"721"}}, c, nil); !strings.Contains(w.Header().Get("Location"), "err=") {
+		t.Fatalf("超上限封禁时长应被拒绝：%s", w.Header().Get("Location"))
+	}
+	if w := do(h, "POST", "/admin/settings", url.Values{"csrf": {csrf}, "group": {"monitor"}, store.SensitiveProbePathsKey: {"/.git\n/nacos/v1"}, store.SecurityBanHoursKey: {"12"}}, c, nil); w.Code != http.StatusSeeOther || strings.Contains(w.Header().Get("Location"), "err=") {
+		t.Fatalf("合法敏感路径或封禁时长保存失败：%d %s", w.Code, w.Header().Get("Location"))
 	}
 }
 

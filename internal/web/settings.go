@@ -203,6 +203,9 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request) {
 	if hasSettingChange(kv, store.SensitiveProbePathsKey) {
 		s.reloadProbeMatcher(r.Context())
 	}
+	if hasSettingChange(kv, store.SecurityBanHoursKey) {
+		s.reloadProbeBanHours(r.Context())
+	}
 	redirectMsg(w, r, back, "msg", "配置已保存")
 }
 

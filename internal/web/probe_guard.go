@@ -45,9 +45,12 @@ type probeSource struct {
 }
 
 // probeGuard 的两张表分别限制待判定来源和已封禁来源的内存占用。
-func probeGuard(next http.Handler, now func() time.Time, match func(string) bool, onBan func(netip.Addr)) http.Handler {
+func probeGuard(next http.Handler, now func() time.Time, match func(string) bool, banDuration func() time.Duration, onBan func(netip.Addr)) http.Handler {
 	if match == nil {
 		match = sensitiveProbe
+	}
+	if banDuration == nil {
+		banDuration = func() time.Duration { return time.Duration(store.DefaultSecurityBanHours) * time.Hour }
 	}
 	type bucket struct {
 		entries map[netip.Addr]*list.Element
@@ -94,7 +97,11 @@ func probeGuard(next http.Handler, now func() time.Time, match func(string) bool
 			return false, false
 		}
 		remove(&pending, e)
-		insert(&banned, &probeSource{ip: ip, until: t.Add(time.Hour)})
+		dur := banDuration()
+		if dur <= 0 {
+			dur = time.Duration(store.DefaultSecurityBanHours) * time.Hour
+		}
+		insert(&banned, &probeSource{ip: ip, until: t.Add(dur)})
 		return true, true
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -192,3 +192,47 @@ func TestSensitiveProbePathsConfig(t *testing.T) {
 		t.Fatal("应拒绝会导致自锁的规则")
 	}
 }
+
+func TestSecurityBanHoursConfig(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want int
+		ok   bool
+	}{
+		{"1", 1, true},
+		{" 6 ", 6, true},
+		{"720", 720, true},
+		{"", 0, false},
+		{"0", 0, false},
+		{"-3", 0, false},
+		{"721", 0, false},
+		{"abc", 0, false},
+	} {
+		got, err := ParseSecurityBanHours(tc.raw)
+		if (err == nil) != tc.ok || (tc.ok && got != tc.want) {
+			t.Errorf("ParseSecurityBanHours(%q) = (%d, %v), want (%d, ok=%v)", tc.raw, got, err, tc.want, tc.ok)
+		}
+	}
+
+	db, ctx := testSettingsDB(t)
+	if got := SecurityBanHours(ctx, db); got != DefaultSecurityBanHours {
+		t.Fatalf("空库默认值不符：got=%d want=%d", got, DefaultSecurityBanHours)
+	}
+	if err := EnsureSettings(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if got := SecurityBanHours(ctx, db); got != 6 {
+		t.Fatalf("EnsureSettings 后默认值不符：got=%d", got)
+	}
+	if err := SaveSettings(ctx, db, nil, map[string]string{SecurityBanHoursKey: "24"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := SecurityBanHours(ctx, db); got != 24 {
+		t.Fatalf("保存后读取值不符：got=%d", got)
+	}
+	for _, bad := range []string{"0", "-1", "721", "abc"} {
+		if err := SaveSettings(ctx, db, nil, map[string]string{SecurityBanHoursKey: bad}); err == nil {
+			t.Errorf("应拒绝非法封禁时长：%q", bad)
+		}
+	}
+}

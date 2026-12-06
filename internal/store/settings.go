@@ -189,6 +189,9 @@ func saveSetting(ctx context.Context, db dbtx, cipher *crypto.Cipher, key, value
 			if key == "airopscat.account.guard.ttl-seconds" && n < 5 {
 				invalid = true
 			}
+			if key == SecurityBanHoursKey && n > MaxSecurityBanHours {
+				invalid = true
+			}
 		case "ids":
 			_, e := ParseIDs(value)
 			invalid = e != nil

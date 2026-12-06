@@ -142,9 +142,10 @@ func (d *Deployer) hardenServer(ctx context.Context, id int64, encrypted, public
 
 // 重载后的新 SSH 连接才能确认策略。未收到确认时，远端脚本自行恢复旧配置。
 func (d *Deployer) applySSHPolicy(ctx context.Context, session Remote, target *store.SSHTarget) error {
+	banHours := store.SecurityBanHours(ctx, d.DB)
 	marker := "/run/airopscat-ssh-" + rand.Text()
 	root := `as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }; `
-	command := root + `set -- $SSH_CONNECTION; as_root bash -c ` + shQuote(hardenScript) + ` -- "$4" ` + shQuote(marker)
+	command := root + `set -- $SSH_CONNECTION; as_root bash -c ` + shQuote(hardenScript) + ` -- "$4" ` + shQuote(marker) + fmt.Sprintf(" %d", banHours)
 	done := make(chan error, 1)
 	go func() { done <- checkedRun(ctx, session, command) }()
 	ticker := time.NewTicker(time.Second)

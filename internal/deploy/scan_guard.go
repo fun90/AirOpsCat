@@ -13,6 +13,7 @@ import (
 
 // InstallScanGuard 将发布包配套的防护文件下发到受管主机，用已保存的 SSH 主机指纹校验连接。
 func (d *Deployer) InstallScanGuard(ctx context.Context, directory string, report io.Writer, onlyID ...int64) error {
+	banHours := store.SecurityBanHours(ctx, d.DB)
 	var script strings.Builder
 	script.WriteString(`set -eu; umask 077; dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; `)
 	for _, name := range []string{"install.sh", "ports.nft.in", "reality.conf.in", "export-bans.py"} {
@@ -22,7 +23,8 @@ func (d *Deployer) InstallScanGuard(ctx context.Context, directory string, repor
 		}
 		script.WriteString("printf %s " + shQuote(string(content)) + ` > "$dir/` + name + `"; `)
 	}
-	script.WriteString(`if [ "$(id -u)" = 0 ]; then bash "$dir/install.sh"; else sudo -n env "SSH_CONNECTION=${SSH_CONNECTION:-}" bash "$dir/install.sh"; fi`)
+	banEnv := fmt.Sprintf("AIROPSCAT_SCAN_BAN_HOURS=%d", banHours)
+	script.WriteString(`if [ "$(id -u)" = 0 ]; then ` + banEnv + ` bash "$dir/install.sh"; else sudo -n env ` + banEnv + ` "SSH_CONNECTION=${SSH_CONNECTION:-}" bash "$dir/install.sh"; fi`)
 	query := `SELECT id FROM server WHERE external_server=0 AND disabled=0`
 	var args []any
 	if len(onlyID) > 0 {

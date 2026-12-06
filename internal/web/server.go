@@ -57,6 +57,7 @@ type Server struct {
 	scanBanState        scanAlerts
 	introStatic         *introStaticCache
 	probeMatcher        atomic.Pointer[store.SensitiveProbeMatcher]
+	probeBanHours       atomic.Int64
 
 	deployQ *deployQueue // 后台部署任务队列
 	// trafficCollect 仅测试注入；生产为空，经 SSH 读取内核统计。
@@ -101,6 +102,7 @@ func New(db *sql.DB, a *auth.Service, field *crypto.Cipher) (*Server, error) {
 	s.Guard = guard.New(db)
 	s.deployQ = s.newDeployQueue()
 	s.reloadProbeMatcher(context.Background())
+	s.reloadProbeBanHours(context.Background())
 	s.initTasks()
 	staticFS, err := fs.Sub(assets.FS, "static")
 	if err != nil {
@@ -162,7 +164,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/admin", s.requireRole("ADMIN", admin))
 	mux.Handle("/admin/", s.requireRole("ADMIN", admin))
 
-	return recoverer(securityHeaders(probeGuard(sameOrigin(compressResponses(mux)), time.Now, s.matchSensitiveProbe, s.recordHTTPBan)))
+	return recoverer(securityHeaders(probeGuard(sameOrigin(compressResponses(mux)), time.Now, s.matchSensitiveProbe, s.probeBanDuration, s.recordHTTPBan)))
 }
 
 func (s *Server) reloadProbeMatcher(ctx context.Context) {
@@ -188,6 +190,18 @@ func (s *Server) reloadProbeMatcher(ctx context.Context) {
 		return
 	}
 	s.probeMatcher.Store(matcher)
+}
+
+func (s *Server) reloadProbeBanHours(ctx context.Context) {
+	s.probeBanHours.Store(int64(store.SecurityBanHours(ctx, s.DB)))
+}
+
+func (s *Server) probeBanDuration() time.Duration {
+	h := s.probeBanHours.Load()
+	if h <= 0 {
+		h = store.DefaultSecurityBanHours
+	}
+	return time.Duration(h) * time.Hour
 }
 
 func (s *Server) matchSensitiveProbe(urlPath string) bool {
