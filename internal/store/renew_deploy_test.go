@@ -18,7 +18,7 @@ func TestRenewActiveAccountKeepsDeployment(t *testing.T) {
 				in.Account.Disabled = disabled
 			})
 			resetDeployed(db, nid)
-			if err := RenewAccount(ctx, db, a.AccountID, expires.AddDate(0, 1, 0), nil, ""); err != nil {
+			if _, err := RenewAccountWithResult(ctx, db, a.AccountID, expires.AddDate(0, 1, 0), nil, ""); err != nil {
 				t.Fatal(err)
 			}
 			// 有效期内续期不改变有效性；手动禁用的账户续期后仍禁用，同样无需部署

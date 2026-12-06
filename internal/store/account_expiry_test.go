@@ -48,7 +48,7 @@ func TestExpireAccountsLeavesDisabledAlone(t *testing.T) {
 		t.Fatalf("已处理的到期不应重复部署: %v %v", ids, err)
 	}
 	// 续期后再次到期，需重新处理
-	if err := RenewAccount(ctx, db, expired.AccountID, now.Add(time.Hour), nil, ""); err != nil {
+	if _, err := RenewAccountWithResult(ctx, db, expired.AccountID, now.Add(time.Hour), nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	if ids, err = ExpireAccounts(ctx, db, now.AddDate(0, 0, 1)); err != nil || len(ids) != 1 || ids[0] != expired.AccountID {
@@ -67,7 +67,7 @@ func TestRenewKeepsManualDisable(t *testing.T) {
 		in.Account.FromDate, in.Account.ToDate, in.Account.Disabled = ptr(past.AddDate(0, -1, 0)), &past, true
 	})
 	resetDeployed(db, nid)
-	if err := RenewAccount(ctx, db, r.AccountID, time.Now().AddDate(0, 1, 0), nil, ""); err != nil {
+	if _, err := RenewAccountWithResult(ctx, db, r.AccountID, time.Now().AddDate(0, 1, 0), nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	a, _ := AccountByID(ctx, db, r.AccountID)
@@ -84,7 +84,7 @@ func TestRenewRejectsPermanentAccount(t *testing.T) {
 	db, ctx := testDB(t)
 	r := onboard(t, db, "forever@example.test", nil)
 	amount := int64(100)
-	err := RenewAccount(ctx, db, r.AccountID, time.Now().AddDate(0, 1, 0), &amount, "AliPay")
+	_, err := RenewAccountWithResult(ctx, db, r.AccountID, time.Now().AddDate(0, 1, 0), &amount, "AliPay")
 	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "该账户长期有效，如需设置到期日请编辑账户") {
 		t.Fatalf("err = %v", err)
 	}

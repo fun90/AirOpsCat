@@ -63,7 +63,7 @@ func TestTrafficRenewalAndExistingPeriod(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = RenewAccount(ctx, db, id, time.Now().AddDate(5, 0, 7), nil, ""); err != nil {
+	if _, err = RenewAccountWithResult(ctx, db, id, time.Now().AddDate(5, 0, 7), nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	trafficExec(t, db, `UPDATE account SET from_date='2026-01-09 00:00:00' WHERE id=?`, id)

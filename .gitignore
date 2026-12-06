@@ -57,7 +57,6 @@ docs/htb-too-many-events/
 # Go 运行数据与构建产物
 /dist/
 /airopscat
-/airopscat-import
 /internal/probeassets/assets/*
 !/internal/probeassets/assets/README.md
 *.db

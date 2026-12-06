@@ -26,7 +26,7 @@ func TestTemplateClassesDefined(t *testing.T) {
 		defined[string(m[1])] = true
 	}
 	// 不带样式的语义类与脚本钩子
-	for _, c := range []string{"datagrid-item", "datagrid-content", "tag-edit"} {
+	for _, c := range []string{"tag-edit"} {
 		defined[c] = true
 	}
 	action := regexp.MustCompile(`(?s)\{\{.*?\}\}`)

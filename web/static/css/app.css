@@ -1242,7 +1242,7 @@
 /* 读数带：汇总数字只用发丝线分隔，不装进卡片 */
 .card.band { background: transparent; border: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--coss-border-strong); border-bottom: 1px solid var(--coss-border); }
 .band > .card-body { padding-left: 0; padding-right: 0; }
-.band .h3, .band .fs-3 { font-family: var(--coss-font-display); font-weight: 400; }
+.band .h3 { font-family: var(--coss-font-display); font-weight: 400; }
 
 /* 部署位是面板里的凹陷井，不再是框中框 */
 .placement-card { border-radius: var(--coss-radius-md); background-color: var(--coss-muted); box-shadow: inset 0 1px 2px color-mix(in oklab, var(--coss-foreground) 6%, transparent); }

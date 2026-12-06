@@ -3,7 +3,6 @@ module github.com/fun90/airopscat
 go 1.27.3
 
 require (
-	github.com/go-sql-driver/mysql v1.10.1
 	golang.org/x/crypto v0.58.0
 	golang.org/x/net v0.60.0
 	google.golang.org/grpc v1.83.2
@@ -12,7 +11,6 @@ require (
 )
 
 require (
-	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

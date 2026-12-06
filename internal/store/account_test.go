@@ -262,15 +262,15 @@ func TestRenewToggleResetAndDelete(t *testing.T) {
 	})
 	resetDeployed(db, nid)
 
-	if err := RenewAccount(ctx, db, r.AccountID, time.Now().Add(-time.Hour), nil, ""); !errors.Is(err, ErrInvalid) {
+	if _, err := RenewAccountWithResult(ctx, db, r.AccountID, time.Now().Add(-time.Hour), nil, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("过去的到期时间 err = %v", err)
 	}
 	amount := int64(1000)
-	if err := RenewAccount(ctx, db, r.AccountID, time.Now().Add(-time.Hour), &amount, "AliPay"); !errors.Is(err, ErrInvalid) {
+	if _, err := RenewAccountWithResult(ctx, db, r.AccountID, time.Now().Add(-time.Hour), &amount, "AliPay"); !errors.Is(err, ErrInvalid) {
 		t.Fatal(err)
 	}
 	// 20 天内日历月差至多为 1，月末运行也稳定得到「1月」
-	if err := RenewAccount(ctx, db, r.AccountID, time.Now().AddDate(0, 0, 20), &amount, "AliPay"); err != nil {
+	if _, err := RenewAccountWithResult(ctx, db, r.AccountID, time.Now().AddDate(0, 0, 20), &amount, "AliPay"); err != nil {
 		t.Fatal(err)
 	}
 	a, _ := AccountByID(ctx, db, r.AccountID)
@@ -287,7 +287,7 @@ func TestRenewToggleResetAndDelete(t *testing.T) {
 	}
 
 	for _, to := range []time.Time{*a.ToDate, a.ToDate.Add(-time.Hour)} {
-		if err := RenewAccount(ctx, db, r.AccountID, to, &amount, "AliPay"); !errors.Is(err, ErrInvalid) {
+		if _, err := RenewAccountWithResult(ctx, db, r.AccountID, to, &amount, "AliPay"); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("续期不能保持或缩短到期时间: %v", err)
 		}
 	}
