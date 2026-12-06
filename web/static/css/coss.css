@@ -204,6 +204,11 @@ a:hover { text-decoration: underline; text-decoration-color: var(--coss-signal);
 ::selection { background: var(--coss-selection); }
 /* 焦点环：信号色、即时出现，不做过渡 */
 :focus-visible { outline: 2px solid var(--coss-ring); outline-offset: 2px; }
+/* 程序化焦点落点（换页标题、无输入框弹窗标题）保留可访问焦点，但不绘制外框 */
+.page-title[tabindex="-1"]:focus,
+.page-title[tabindex="-1"]:focus-visible,
+.modal-title[tabindex="-1"]:focus,
+.modal-title[tabindex="-1"]:focus-visible { outline: none; }
 img, svg { vertical-align: middle; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }

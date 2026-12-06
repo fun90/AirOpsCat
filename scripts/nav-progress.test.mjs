@@ -178,6 +178,7 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
       await ready('slow');
       assert.equal(await evaluate('marker===42 && originalBar===document.getElementById("nav-progress") && originalHeader===document.querySelector("header")'), true);
       assert.equal(await evaluate('document.activeElement.classList.contains("page-title")'), true);
+      assert.equal(await evaluate('getComputedStyle(document.activeElement).outlineStyle'), 'none');
     });
     await t.test('反复切换重新初始化编辑器和选择框，不重复包装', async () => {
       for (const name of ['b', 'a', 'b']) {
@@ -451,6 +452,8 @@ test('Tabler 局部导航浏览器回归', { skip: !existsSync(chromeBin), timeo
       await waitFor(`document.querySelector('[data-receipt-image]').naturalWidth === 960`);
       assert.equal(posts, before + 1);
       assert.equal(await evaluate(`document.querySelector('#accountRenewModal').classList.contains('show')`), false);
+      assert.equal(await evaluate(`document.activeElement.classList.contains('modal-title')`), true);
+      assert.equal(await evaluate(`getComputedStyle(document.activeElement).outlineStyle`), 'none');
       assert.match(await evaluate(`document.querySelector('[data-receipt-image]').alt`), /账户备注 测试账户.*2030-02-15.*25.00 元/);
       const drawnText = await evaluate('window.receiptText');
       for (const expected of ['账户续期成功', '续期凭证', '新到期日期', '2030-02-15', '账户备注', '测试账户', '续期金额', '25.00 元']) {
