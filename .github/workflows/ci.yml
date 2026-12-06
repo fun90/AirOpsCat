@@ -8,6 +8,7 @@ on:
       - 'docs/**'
       - '.agents/**'
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -34,10 +35,13 @@ jobs:
           test -s internal/probeassets/assets/probe-linux-arm64.gz
           go vet ./...
           go test ./...
-      - name: 安装器检查
+      - name: 共享状态竞态检查
+        run: go test -race ./internal/store ./internal/web ./internal/deploy ./internal/dns
+      - name: Shell 脚本检查
         run: |
-          bash -n deploy/install.sh
+          git ls-files -z '*.sh' | xargs -0 -n 1 bash -n
           bash deploy/install.sh --self-test
+          bash scripts/test-deploy-version.sh
       - name: 前端回归检查
         run: |
           CHROME_BIN=$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)
