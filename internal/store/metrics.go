@@ -226,15 +226,15 @@ type ServerStatus struct {
 	Name, IP              string
 	Supplier, SupplierURL string
 	BandwidthGB           int64 // 月流量额度数值，单位见 BandwidthUnit，0 不限
-	BandwidthUnit      string
-	ResetDay           int // 流量重置日
-	Sampled            string
-	CPU, Memory, Disk  *float64
-	SingboxDown        *bool // nil 表示未知
-	RxRate, TxRate     *int64
-	VnstatTime         string
-	VnstatRx, VnstatTx int64
-	HasVnstat          bool
+	BandwidthUnit         string
+	ResetDay              int // 流量重置日
+	Sampled               string
+	CPU, Memory, Disk     *float64
+	SingboxDown           *bool // nil 表示未知
+	RxRate, TxRate        *int64
+	VnstatTime            string
+	VnstatRx, VnstatTx    int64
+	HasVnstat             bool
 }
 
 // UsageRatio 为 vnstat 当前周期（上+下）占额度的比例；额度未设置返回 0。

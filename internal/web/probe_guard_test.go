@@ -80,9 +80,9 @@ func TestSensitiveProbeDynamicReload(t *testing.T) {
 
 	// 保存自定义路径规则并验证立即生效。
 	w := do(h, "POST", "/admin/settings", url.Values{
-		"csrf":                         {csrf},
-		"group":                        {"monitor"},
-		store.SensitiveProbePathsKey:   {"custom-trap"},
+		"csrf":                       {csrf},
+		"group":                      {"monitor"},
+		store.SensitiveProbePathsKey: {"custom-trap"},
 	}, c, nil)
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("保存自定义敏感路径失败：%d", w.Code)
