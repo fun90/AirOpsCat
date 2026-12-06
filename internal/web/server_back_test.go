@@ -252,13 +252,14 @@ func TestRenewalNameEditLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	w := do(h, "GET", "/admin/renewals", nil, cookie, nil)
+	source := "/admin/renewals?filter=sample&page=2"
+	w := do(h, "GET", source+"&msg=old", nil, cookie, nil)
 	if w.Code != http.StatusOK {
 		t.Fatalf("续费页状态 %d", w.Code)
 	}
 	body := w.Body.String()
-	serverLink := navURL("/admin/servers/1/edit", "/admin/renewals")
-	domainLink := withQuery(withQuery("/admin/domains", "edit", 1), "done", "/admin/renewals")
+	serverLink := navURL("/admin/servers/1/edit", source)
+	domainLink := withQuery(withQuery("/admin/domains", "edit", 1), "done", source)
 	if !strings.Contains(body, `href="`+html.EscapeString(serverLink)+`"`) {
 		t.Fatalf("续费页缺少服务器编辑链接 %s", serverLink)
 	}
@@ -266,6 +267,31 @@ func TestRenewalNameEditLinks(t *testing.T) {
 		t.Fatalf("续费页缺少域名编辑链接 %s", domainLink)
 	}
 
-	assertEditorExit(t, do(h, "GET", serverLink, nil, cookie, nil), http.StatusOK, "/admin/renewals")
-	assertFormModal(t, do(h, "GET", domainLink, nil, cookie, nil), http.StatusOK, "/admin/domains", domainLink, "/admin/renewals")
+	serverForm := do(h, "GET", serverLink, nil, cookie, nil)
+	domainForm := do(h, "GET", domainLink, nil, cookie, nil)
+	assertEditorExit(t, serverForm, http.StatusOK, source)
+	assertFormModal(t, domainForm, http.StatusOK, "/admin/domains", domainLink, source)
+
+	assertFormField := func(page *httptest.ResponseRecorder, action, name, value string) {
+		t.Helper()
+		_, form, found := strings.Cut(page.Body.String(), `<form method="post" action="`+action+`"`)
+		form, _, closed := strings.Cut(form, `</form>`)
+		if !found || !closed || !strings.Contains(form, `name="`+name+`" value="`+html.EscapeString(value)+`"`) {
+			t.Fatalf("表单 %s 缺少原页字段 %s", action, name)
+		}
+	}
+	csrf := a.CSRFToken(cookie.Value)
+	serverAction := "/admin/servers/1"
+	assertFormField(serverForm, serverAction, "back", source)
+	assertRedirectNotice(t, do(h, "POST", serverAction, url.Values{
+		"csrf": {csrf}, "back": {source}, "name": {"hk-1"}, "ip": {"192.0.2.10"},
+		"ssh_port": {"22"}, "auth_type": {"PASSWORD"}, "server_type": {"0"},
+		"multiple": {"1"}, "price_months": {"12"},
+	}, cookie, nil), source)
+
+	domainAction := "/admin/domains/1"
+	assertFormField(domainForm, domainAction, "done", source)
+	assertRedirectNotice(t, do(h, "POST", domainAction, url.Values{
+		"csrf": {csrf}, "list": {"/admin/domains"}, "done": {source}, "domain": {"renew-edit.example"},
+	}, cookie, nil), source)
 }

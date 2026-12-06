@@ -103,6 +103,25 @@ func TestLucideSpriteValidAndReferenced(t *testing.T) {
 	}
 }
 
+// 模板及应用脚本中的本地 CSS、JS、SVG 字面引用须能被服务端替换为内容哈希。
+func TestStaticReferencesHaveVersionMarker(t *testing.T) {
+	ref := regexp.MustCompile(`["'](/static/[\w./-]+\.(?:css|js|svg))((?:\?[^"'#\s]*)?)["'#]`)
+	version := regexp.MustCompile(`^\?v=[A-Za-z0-9_.-]+(?:&|$)`)
+	pages, _ := fs.Glob(FS, "templates/*.html")
+	scripts, _ := fs.Glob(FS, "static/js/*.js")
+	for _, file := range append(pages, scripts...) {
+		content, err := FS.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, match := range ref.FindAllStringSubmatch(string(content), -1) {
+			if !version.MatchString(match[2]) {
+				t.Errorf("%s：静态资源 %s 缺少 ?v= 版本标记", file, match[1])
+			}
+		}
+	}
+}
+
 // 校验模板与 ES module 引用的 /static/js/*.js URL 一致，避免同一模块因 query 不同被浏览器实例化两份。
 func TestStaticJSModuleURLConsistency(t *testing.T) {
 	refRe := regexp.MustCompile(`(?:src=|from\s+|import\s*\()['"](/static/js/[^'"?]+(?:\?[^'"]*)?)['"]`)
@@ -148,9 +167,17 @@ func TestNoNativeDialogs(t *testing.T) {
 	}
 }
 
+// 页面模式检查失败时提示修复方向，避免为通过测试而放宽规则。
+func explainPagePatternFailure(t *testing.T) {
+	if t.Failed() {
+		t.Log("按上述规则修改模板，不要放宽或删除规则；确需新页面模式时，先在 docs/ui.md 说明并经用户确认，再同步调整规则")
+	}
+}
+
 // 页面模式的结构约束（docs/ui.md「页面模式」）。公共片段只在 components.html 定义，页面模板按片段组装；
 // 违反时给出文件与行号，改法见 docs/ui.md。
 func TestTemplatesFollowPagePatterns(t *testing.T) {
+	defer explainPagePatternFailure(t)
 	type rule struct {
 		re     *regexp.Regexp
 		why    string
@@ -200,6 +227,7 @@ func TestTemplatesFollowPagePatterns(t *testing.T) {
 
 // 列表页（带 card sheet 的表格或列表）有空状态、PC 与移动端共用行操作；编辑表单页用保存栏片段。
 func TestListAndFormPagesUseSharedFragments(t *testing.T) {
+	defer explainPagePatternFailure(t)
 	pages, _ := fs.Glob(FS, "templates/*.html")
 	for _, f := range pages {
 		b, _ := FS.ReadFile(f)

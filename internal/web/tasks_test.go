@@ -25,6 +25,14 @@ func TestExpireAccountsDeploysEachServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	failedRecorded := make(chan struct{})
+	onResult := s.deployQ.onResult
+	s.deployQ.onResult = func(reasons []string, result deploy.Result) {
+		onResult(reasons, result)
+		if result.ServerID == 1 {
+			close(failedRecorded)
+		}
+	}
 	down := true
 	s.Deployer.Dial = func(_ context.Context, tg *store.SSHTarget) (deploy.Remote, error) {
 		if tg.ID == 1 && down {
@@ -45,7 +53,14 @@ func TestExpireAccountsDeploysEachServer(t *testing.T) {
 	if err = s.expireAccounts(ctx); err != nil {
 		t.Fatal(err)
 	}
-	s.deployQ.wait(5 * time.Second)
+	if !s.deployQ.wait(5 * time.Second) {
+		t.Fatal("到期部署队列未完成")
+	}
+	select {
+	case <-failedRecorded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("部署失败回调未完成")
+	}
 	if v, _ := s.deployQ.views(nil); len(v) != 1 || v[0].Reason != deployReasonExpire || len(v[0].Servers) != 2 {
 		t.Fatalf("应把两台服务器作为一个到期任务入队：%+v", v)
 	}
