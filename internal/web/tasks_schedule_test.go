@@ -137,12 +137,12 @@ func TestFirstDelayDaily(t *testing.T) {
 		{"12点后启动且从未跑过等待最短启动延迟", time.Time{}, sh(2026, 11, 24, 13, 0), taskStartDelay},
 		{"12点后重启且今日已跑等至明日12点", sh(2026, 11, 24, 12, 0), sh(2026, 11, 24, 13, 0), 23 * time.Hour},
 	} {
-		if got := firstDelayDaily(12, c.last, c.now); got != c.want {
+		if got := firstDelayDaily([]int{12}, c.last, c.now, false); got != c.want {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
 	}
 
-	task := &taskState{Name: "每日12点", Daily: true, DailyHour: 12}
+	task := &taskState{Name: "每日12点", DailyHours: []int{12}}
 	// 10点手动执行过，12点仍应执行
 	task.Started = sh(2026, 11, 24, 10, 0)
 	if got := task.untilDue(sh(2026, 11, 24, 11, 59)); got != time.Minute {
@@ -157,10 +157,57 @@ func TestFirstDelayDaily(t *testing.T) {
 		t.Fatalf("12:01 应等到次日 12 点: %v", got)
 	}
 
+	// 早晚 8 点且启动不补跑
+	for _, c := range []struct {
+		name string
+		last time.Time
+		now  time.Time
+		want time.Duration
+	}{
+		{"早8点前启动等至今日8点", time.Time{}, sh(2026, 11, 24, 7, 0), time.Hour},
+		{"早8点整启动等至今日20点", time.Time{}, sh(2026, 11, 24, 8, 0), 12 * time.Hour},
+		{"白日启动不补跑直接等至今日20点", time.Time{}, sh(2026, 11, 24, 16, 50), 3*time.Hour + 10*time.Minute},
+		{"晚8点后启动不补跑等至次日8点", sh(2026, 11, 24, 8, 0), sh(2026, 11, 24, 21, 0), 11 * time.Hour},
+	} {
+		if got := firstDelayDaily([]int{8, 20}, c.last, c.now, true); got != c.want {
+			t.Errorf("%s: got %v want %v", c.name, got, c.want)
+		}
+	}
+
+	// 启动于 16:50（notBefore=20:00），定时器抖动在 19:59:59.999 提前唤醒不应误判 08:00 到期
+	_, next := dailySlots([]int{8, 20}, sh(2026, 11, 24, 16, 50))
+	twice := &taskState{Name: "早晚8点", DailyHours: []int{8, 20}, DailyNoCatchUp: true, notBefore: next}
+	if got := twice.untilDue(sh(2026, 11, 24, 20, 0).Add(-time.Millisecond)); got != time.Millisecond {
+		t.Fatalf("提前 1ms 唤醒应继续等待 1ms，got %v", got)
+	}
+	if got := twice.untilDue(sh(2026, 11, 24, 20, 0)); got != 0 {
+		t.Fatalf("20:00 应立即到期: %v", got)
+	}
+	twice.Started = sh(2026, 11, 24, 20, 0)
+	if got := twice.untilDue(sh(2026, 11, 24, 20, 1)); got != 11*time.Hour+59*time.Minute {
+		t.Fatalf("20:01 应等到次日 8 点: %v", got)
+	}
+	// 次日 8 点到期并执行后等到当日 20 点
+	if got := twice.untilDue(sh(2026, 11, 25, 8, 0)); got != 0 {
+		t.Fatalf("次日 8:00 应立即到期: %v", got)
+	}
+	twice.Started = sh(2026, 11, 25, 8, 0)
+	if got := twice.untilDue(sh(2026, 11, 25, 8, 1)); got != 11*time.Hour+59*time.Minute {
+		t.Fatalf("8:01 应等到当日 20 点: %v", got)
+	}
+	// 10 点手动执行过，20 点仍应执行
+	twice.Started = sh(2026, 11, 25, 10, 0)
+	if got := twice.untilDue(sh(2026, 11, 25, 19, 59)); got != time.Minute {
+		t.Fatalf("19:59 应剩 1 分钟: %v", got)
+	}
+	if got := twice.untilDue(sh(2026, 11, 25, 20, 0)); got != 0 {
+		t.Fatalf("手动执行后 20:00 仍应到期: %v", got)
+	}
+
 	s := newScheduleServer(t)
 	for _, key := range []string{"account-expire", "expiring-alert"} {
 		tk, ok := s.Tasks[key]
-		if !ok || !tk.Daily || tk.DailyHour != 12 {
+		if !ok || len(tk.DailyHours) != 1 || tk.DailyHours[0] != 12 {
 			t.Fatalf("任务 %s 应配置为每日 12 点执行: %+v", key, tk)
 		}
 	}

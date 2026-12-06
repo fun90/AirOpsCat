@@ -16,12 +16,13 @@ import (
 type taskState struct {
 	Name              string
 	Interval          time.Duration
-	Daily             bool
-	DailyHour         int
+	DailyHours        []int // 上海时间每日定点整点（升序）；非空时按定点排期
+	DailyNoCatchUp    bool  // 启动时已过定点不补跑，直接等待下一个定点
 	Run               func(context.Context) error
 	mu                sync.Mutex
 	Running           bool
 	Started, Finished time.Time
+	notBefore         time.Time
 	Result            string
 	failLogs          map[string]*failLog
 	// persist 在每次执行结束后记录本次开始时间；只对周期不短于 persistTaskMin 的任务设置。
@@ -48,34 +49,45 @@ func firstDelay(interval time.Duration, last, now time.Time) time.Duration {
 	return max(floor, min(last.Add(interval).Sub(now), interval))
 }
 
-// firstDelayDaily 返回每日定点任务在启动后首次执行前的等待：
-// 当天目标时刻尚未到达则等到该时刻；已过目标时刻且今日尚未执行过，则等待 taskStartDelay 后补跑；今日已执行过则等到次日目标时刻。
-func firstDelayDaily(hour int, last, now time.Time) time.Duration {
+// dailySlots 返回上海时间下，now 所在自然日内不晚于 now 的最近定点（若存在）和严格晚于 now 的下一个定点。
+func dailySlots(hours []int, now time.Time) (lastDue, next time.Time) {
 	local := now.In(store.Shanghai)
-	target := time.Date(local.Year(), local.Month(), local.Day(), hour, 0, 0, 0, store.Shanghai)
-	if !local.Before(target) {
-		if last.IsZero() || last.Before(target) {
-			return taskStartDelay
+	for _, h := range hours {
+		slot := time.Date(local.Year(), local.Month(), local.Day(), h, 0, 0, 0, store.Shanghai)
+		if !local.Before(slot) {
+			lastDue = slot
+		} else if next.IsZero() {
+			next = slot
 		}
-		return target.AddDate(0, 0, 1).Sub(local)
 	}
-	return target.Sub(local)
+	if next.IsZero() {
+		next = time.Date(local.Year(), local.Month(), local.Day()+1, hours[0], 0, 0, 0, store.Shanghai)
+	}
+	return lastDue, next
+}
+
+// firstDelayDaily 返回每日定点任务在启动后首次执行前的等待：
+// noCatchUp 为真或当天最近定点尚未到达时等到下一个定点；否则已过定点且该定点尚未执行过时等待 taskStartDelay 后补跑。
+func firstDelayDaily(hours []int, last, now time.Time, noCatchUp bool) time.Duration {
+	local := now.In(store.Shanghai)
+	lastDue, next := dailySlots(hours, local)
+	if !noCatchUp && !lastDue.IsZero() && (last.IsZero() || last.Before(lastDue)) {
+		return taskStartDelay
+	}
+	return next.Sub(local)
 }
 
 // untilDue 返回距离下次应执行的时长；周期任务手动执行会把下次定时执行顺延一个周期，每日定点任务仍按每天整点执行。
 func (t *taskState) untilDue(now time.Time) time.Duration {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.Daily {
+	if len(t.DailyHours) > 0 {
 		local := now.In(store.Shanghai)
-		target := time.Date(local.Year(), local.Month(), local.Day(), t.DailyHour, 0, 0, 0, store.Shanghai)
-		if local.Before(target) {
-			return target.Sub(local)
-		}
-		if t.Started.IsZero() || t.Started.Before(target) {
+		lastDue, next := dailySlots(t.DailyHours, local)
+		if !lastDue.IsZero() && !lastDue.Before(t.notBefore) && (t.Started.IsZero() || t.Started.Before(lastDue)) {
 			return 0
 		}
-		return target.AddDate(0, 0, 1).Sub(local)
+		return next.Sub(local)
 	}
 	if t.Started.IsZero() {
 		return 0
@@ -166,12 +178,12 @@ func (s *Server) initTasks() {
 		"server-vnstat":     {Name: "服务器月流量采集（vnstat）", Interval: vnstatInterval, Run: s.collectVnstat},
 		"placement-probe":   {Name: "部署位国内连通检测（TCP/UDP）", Interval: probeInterval, Run: s.probePlacements},
 		"scan-ban-collect":  {Name: "扫描封禁采集", Interval: 2 * time.Minute, Run: s.collectScanBans},
-		"scan-ban-alerts":   {Name: "扫描封禁摘要", Interval: 15 * time.Minute, Run: s.notifyScanBans},
+		"scan-ban-alerts":   {Name: "扫描封禁摘要", DailyHours: []int{8, 20}, DailyNoCatchUp: true, Run: s.notifyScanBans},
 		"alert-scan":        {Name: "告警扫描（流量超额）", Interval: 5 * time.Minute, Run: s.scanAlerts},
-		"expiring-alert":    {Name: "到期提醒", Daily: true, DailyHour: 12, Run: s.scanExpiringAlerts},
+		"expiring-alert":    {Name: "到期提醒", DailyHours: []int{12}, Run: s.scanExpiringAlerts},
 		"ip-overlap-digest": {Name: "超限每日摘要", Interval: 24 * time.Hour, Run: s.ipOverlapDigest},
 		"guard-evict":       {Name: "风控过期状态回收", Interval: 30 * time.Second, Run: s.Guard.Evict},
-		"account-expire":    {Name: "到期账户停用并部署", Daily: true, DailyHour: 12, Run: s.expireAccounts},
+		"account-expire":    {Name: "到期账户停用并部署", DailyHours: []int{12}, Run: s.expireAccounts},
 		"deploy-retry":      {Name: "部署失败重试与待部署补偿", Interval: deployRetryEvery, Run: s.retryDeploys},
 		"db-backup": {Name: "数据库每日备份", Interval: 24 * time.Hour, Run: func(ctx context.Context) error {
 			if _, err := s.Backup.Create(ctx); err != nil {
@@ -242,8 +254,9 @@ func (s *Server) StartTasks(ctx context.Context) {
 	}
 	now := time.Now()
 	for key, t := range s.Tasks {
+		daily := len(t.DailyHours) > 0
 		var prev time.Time
-		if t.Daily || t.Interval >= persistTaskMin {
+		if daily || t.Interval >= persistTaskMin {
 			// 时钟回拨导致记录在未来时视为无记录，避免任务被推迟超过一个周期。
 			if at := last[key]; !at.After(now) {
 				prev = at
@@ -256,8 +269,14 @@ func (s *Server) StartTasks(ctx context.Context) {
 			t.mu.Unlock()
 		}
 		wait := firstDelay(t.Interval, prev, now)
-		if t.Daily {
-			wait = firstDelayDaily(t.DailyHour, prev, now)
+		if daily {
+			if t.DailyNoCatchUp {
+				_, next := dailySlots(t.DailyHours, now)
+				t.mu.Lock()
+				t.notBefore = next
+				t.mu.Unlock()
+			}
+			wait = firstDelayDaily(t.DailyHours, prev, now, t.DailyNoCatchUp)
 		}
 		go t.loop(ctx, wait)
 	}
@@ -274,7 +293,7 @@ func (t *taskState) loop(ctx context.Context, wait time.Duration) {
 		}
 		// 等待期间被手动执行过，或每日定点任务因定时器抖动提前唤醒，则继续等待。
 		minRest := 100 * time.Millisecond
-		if t.Daily {
+		if len(t.DailyHours) > 0 {
 			minRest = 0
 		}
 		if rest := t.untilDue(time.Now()); rest > minRest {

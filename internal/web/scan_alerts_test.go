@@ -93,7 +93,11 @@ func TestLocalScanAssetMatchesUniqueSSHHostKey(t *testing.T) {
 func TestScanCollectionAndDigestIntervals(t *testing.T) {
 	s := &Server{}
 	s.initTasks()
-	if s.Tasks["scan-ban-collect"].Interval != 2*time.Minute || s.Tasks["scan-ban-alerts"].Interval != 15*time.Minute {
-		t.Fatal("采集和通知必须独立排期")
+	if s.Tasks["scan-ban-collect"].Interval != 2*time.Minute {
+		t.Fatal("扫描封禁采集应保持 2 分钟周期")
+	}
+	alerts := s.Tasks["scan-ban-alerts"]
+	if len(alerts.DailyHours) != 2 || alerts.DailyHours[0] != 8 || alerts.DailyHours[1] != 20 || !alerts.DailyNoCatchUp {
+		t.Fatalf("扫描封禁摘要应配置为每日 8 点和 20 点执行且启动不补跑: %+v", alerts)
 	}
 }
