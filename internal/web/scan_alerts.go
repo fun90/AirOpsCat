@@ -216,7 +216,7 @@ func (s *scanAlerts) update(id int64, host string, content []byte) error {
 			current[ban] = struct{}{}
 		}
 	}
-	for _, kind := range []string{"端口扫描", "VLESS + REALITY"} {
+	for _, kind := range []string{"端口扫描"} {
 		for _, ip := range payload.Bans[kind] {
 			ban := scanBan{kind, ip.Unmap()}
 			if !ip.IsValid() {

@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -15,7 +14,7 @@ def run(*args):
     return subprocess.check_output(args, text=True, timeout=8)
 
 
-active = {"端口扫描": set(), "VLESS + REALITY": set()}
+active = {"端口扫描": set()}
 for item in json.loads(run("nft", "-j", "list", "table", "inet", "airopscat_scan"))["nftables"]:
     entry = item.get("set", {})
     if entry.get("name") not in ("ban4", "ban6"):
@@ -24,16 +23,6 @@ for item in json.loads(run("nft", "-j", "list", "table", "inet", "airopscat_scan
         addr = elem if isinstance(elem, str) else elem.get("elem", {}).get("val")
         if isinstance(addr, str):
             active["端口扫描"].add(str(ipaddress.ip_address(addr)))
-
-if Path("/etc/fail2ban/jail.d/airopscat-reality.local").is_file():
-    try:
-        active["VLESS + REALITY"].update(
-            str(ipaddress.ip_address(addr))
-            for addr in run("fail2ban-client", "get", "airopscat-reality", "banip").split()
-        )
-    except (subprocess.SubprocessError, ValueError) as error:
-        del active["VLESS + REALITY"]
-        print(f"读取 REALITY 封禁失败：{error}", file=sys.stderr)
 
 try:
     gid = grp.getgrnam("airopscat").gr_gid

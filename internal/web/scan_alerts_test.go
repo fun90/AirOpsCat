@@ -36,7 +36,7 @@ func TestScanBarkBatchesNewBans(t *testing.T) {
 		r.RemoteAddr = "192.0.2.20:12345"
 		handler.ServeHTTP(httptest.NewRecorder(), r)
 	}
-	input := []byte(fmt.Sprintf(`{"time":%d,"bans":{"端口扫描":["192.0.2.21"],"VLESS + REALITY":["2001:db8::22"]}}`, time.Now().Unix()))
+	input := []byte(fmt.Sprintf(`{"time":%d,"bans":{"端口扫描":["192.0.2.21","2001:db8::22"]}}`, time.Now().Unix()))
 	for i := 0; i < 2; i++ {
 		if err := s.scanBanState.update(1, "甲节点", input); err != nil {
 			t.Fatal(err)
@@ -49,7 +49,7 @@ func TestScanBarkBatchesNewBans(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := <-received
-	for _, want := range []string{"3 组", "敏感路径", "192.0.2.20", "端口扫描", "192.0.2.21", "VLESS + REALITY", "2001:db8::22 · 乙节点、甲节点"} {
+	for _, want := range []string{"3 组", "敏感路径", "192.0.2.20", "端口扫描", "192.0.2.21", "2001:db8::22 · 乙节点、甲节点"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("缺少 %q：%s", want, body)
 		}

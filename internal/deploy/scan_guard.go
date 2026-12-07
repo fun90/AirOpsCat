@@ -16,7 +16,7 @@ func (d *Deployer) InstallScanGuard(ctx context.Context, directory string, repor
 	banHours := store.SecurityBanHours(ctx, d.DB)
 	var script strings.Builder
 	script.WriteString(`set -eu; umask 077; dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; `)
-	for _, name := range []string{"install.sh", "ports.nft.in", "reality.conf.in", "export-bans.py"} {
+	for _, name := range []string{"install.sh", "ports.nft.in", "export-bans.py"} {
 		content, err := os.ReadFile(filepath.Join(directory, name))
 		if err != nil {
 			return err

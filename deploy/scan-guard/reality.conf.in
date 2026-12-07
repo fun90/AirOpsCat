@@ -1,5 +1,0 @@
-[Definition]
-datepattern = ^%%z %%Y-%%m-%%d %%H:%%M:%%S
-# 只计入 REALITY 无效握手。通过握手后出现的 VLESS 账户错误与回落无关。
-failregex = ^\s*ERROR\s+\[\d+ [^\]\s]+\] inbound/vless\[(?:REALITY_TAGS)\]: process connection from \[?<ADDR>\]?:\d+: TLS handshake: REALITY: processed invalid connection\s*$
-ignoreregex =

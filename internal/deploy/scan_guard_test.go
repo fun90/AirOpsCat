@@ -13,7 +13,7 @@ import (
 
 func TestInstallScanGuardInjectsBanHours(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"install.sh", "ports.nft.in", "reality.conf.in", "export-bans.py"} {
+	for _, name := range []string{"install.sh", "ports.nft.in", "export-bans.py"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("# "+name+"\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
