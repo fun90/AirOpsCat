@@ -20,14 +20,20 @@ func TestSensitiveProbePaths(t *testing.T) {
 		"/cgi-bin/luci", "/HNAP1", "/boaform/admin/formLogin", "/Autodiscover/Autodiscover.xml",
 		"/debug/pprof/heap", "/api/actuator/env", "/actuator/gateway/routes", "/app/vendor/phpunit/health",
 		"/nacos/v1/cs/configs", "/druid/index.html", "/solr/admin/info/system", "/geoserver/web/",
+		"/airopscat.env", "/initial-admin.env", "/airopscat.db", "/AIROPSCAT.DB-WAL", "/airopscat.db-shm",
+		"/etc/airopscat/scan-guard.nft", "/var/lib/airopscat/backup/airopscat-20260101-000000.db.gz",
+		"/var/backups/airopscat/",
 	} {
 		if !sensitiveProbe(p) {
 			t.Errorf("应该计入敏感路径探测：%s", p)
 		}
 	}
 	for _, p := range []string{
-		"/admin", "/admin/settings", "/admin/backups", "/healthz", "/api/open/guard-sync",
+		"/admin", "/admin/settings", "/admin/backups", "/admin/backups/airopscat-20260101-000000.db.gz/download",
+		"/healthz", "/api/open/guard-sync", "/api/open/monitor-report", "/api/open/docs-info/example",
+		"/subscribe/config/example/ios/clash", "/subscribe/nodes/example/clash",
 		"/.well-known/acme-challenge/example", "/subscribe/config/example/ios/clash/备注/.git",
+		"/subscribe/config/example/ios/clash/备注/var/lib/airopscat/airopscat.db",
 		"/actuator/health", "/static/css/app.css", "/blog/phpinfo.php-guide", "/files/backup.zip.sha256",
 		"/login", "/intro",
 	} {
@@ -55,7 +61,7 @@ func TestSensitiveProbeBan(t *testing.T) {
 			t.Fatal(p, code)
 		}
 	}
-	for _, p := range []string{"/wp-login.php", "/admin"} {
+	for _, p := range []string{"/airopscat.db", "/admin"} {
 		if code := request(proxy, chain, p); code != 403 {
 			t.Fatal(p, code)
 		}

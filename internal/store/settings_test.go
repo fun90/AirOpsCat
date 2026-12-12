@@ -193,6 +193,32 @@ func TestSensitiveProbePathsConfig(t *testing.T) {
 	}
 }
 
+func TestEnsureSettingsUpgradesSensitiveProbeDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		name, stored, want string
+	}{
+		{"旧默认规则", previousDefaultSensitiveProbePaths, DefaultSensitiveProbePaths},
+		{"自定义规则", "custom-trap\n.git", "custom-trap\n.git"},
+		{"留空关闭", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, ctx := testSettingsDB(t)
+			if _, err := db.ExecContext(ctx, `INSERT INTO system_config(config_key,config_value,group_key) VALUES(?,?,'monitor')`,
+				SensitiveProbePathsKey, tc.stored); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				if err := EnsureSettings(ctx, db); err != nil {
+					t.Fatal(err)
+				}
+				if got := RawConfigValue(ctx, db, SensitiveProbePathsKey); got != tc.want {
+					t.Fatalf("保存的敏感路径规则 = %q，预期 %q", got, tc.want)
+				}
+			}
+		})
+	}
+}
+
 func TestSecurityBanHoursConfig(t *testing.T) {
 	for _, tc := range []struct {
 		raw  string

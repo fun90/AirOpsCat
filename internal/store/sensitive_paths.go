@@ -44,8 +44,8 @@ func SecurityBanHours(ctx context.Context, db *sql.DB) int {
 	return n
 }
 
-// DefaultSensitiveProbePaths 是仅计入本应用不提供、现实中常被扫描用来探测凭据、后台或漏洞的默认路径列表。
-var DefaultSensitiveProbePaths = strings.Join([]string{
+// previousDefaultSensitiveProbePaths 用于识别仍在使用旧默认规则的数据库配置。
+var previousDefaultSensitiveProbePaths = strings.Join([]string{
 	".git",
 	".svn",
 	".hg",
@@ -111,6 +111,19 @@ var DefaultSensitiveProbePaths = strings.Join([]string{
 	"nacos/v1",
 	"druid/index.html",
 	"geoserver/web",
+}, "\n")
+
+// DefaultSensitiveProbePaths 包含常见探测路径以及 AirOpsCat 的部署文件路径。
+var DefaultSensitiveProbePaths = strings.Join([]string{
+	previousDefaultSensitiveProbePaths,
+	"etc/airopscat",
+	"var/lib/airopscat",
+	"var/backups/airopscat",
+	"airopscat.env",
+	"initial-admin.env",
+	"airopscat.db",
+	"airopscat.db-wal",
+	"airopscat.db-shm",
 }, "\n")
 
 const maxSensitiveProbeRules = 500

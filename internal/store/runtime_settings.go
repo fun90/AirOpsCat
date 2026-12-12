@@ -59,7 +59,10 @@ func EnsureSettings(ctx context.Context, db *sql.DB) error {
 				return err
 			}
 		}
-		return nil
+		// 仅升级仍使用旧默认规则的配置，保留自定义规则和留空关闭的设置。
+		_, err := tx.ExecContext(ctx, `UPDATE system_config SET config_value = ? WHERE config_key = ? AND config_value = ?`,
+			DefaultSensitiveProbePaths, SensitiveProbePathsKey, previousDefaultSensitiveProbePaths)
+		return err
 	})
 }
 func ActiveSetting(k string) bool { _, ok := SettingDefaults[strings.ToLower(k)]; return ok }
